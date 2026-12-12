@@ -1,30 +1,10 @@
-/****************************************************************************
- Copyright (c) 2017-2018 Xiamen Yaji Software Co., Ltd.
- 
- http://www.cocos2d-x.org
- 
- Permission is hereby granted, free of charge, to any person obtaining a copy
- of this software and associated documentation files (the "Software"), to deal
- in the Software without restriction, including without limitation the rights
- to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- copies of the Software, and to permit persons to whom the Software is
- furnished to do so, subject to the following conditions:
- 
- The above copyright notice and this permission notice shall be included in
- all copies or substantial portions of the Software.
- 
- THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
- THE SOFTWARE.
- ****************************************************************************/
+﻿
 
 #include "HelloWorldScene.h"
 #include "SimpleAudioEngine.h"
-
+#include "content/EntityDatabase.h"
+#include "content/CardDatabase.h"
+#include "battle/RunState.h"
 USING_NS_CC;
 
 Scene* HelloWorld::createScene()
@@ -45,9 +25,29 @@ bool HelloWorld::init()
     //////////////////////////////
     // 1. super init first
     if ( !Scene::init() )
-    {
-        return false;
+    {  
+    return false;
     }
+    battle::RunState run;
+run.characterId = "milk_dragon";
+run.maxHealth = 70;
+run.playerHealth = 70;
+run.deckCardIds = {
+    "strike", "strike", "strike", "strike", "strike",
+    "defend", "defend", "defend", "defend", "defend",
+    "calm", "wrath"
+};
+run.relicIds = {"milk_egg"};
+
+std::vector<battle::EntityDefinition> enemies = {
+    {"slime_a", "Slime A", 30},
+    {"slime_b", "Slime B", 30}
+};
+
+if (!battle_.start(run, enemies, 12345u)) {
+    CCLOG("Battle start failed: check card IDs and definitions.");
+    return false;
+}
 
     auto visibleSize = Director::getInstance()->getVisibleSize();
     Vec2 origin = Director::getInstance()->getVisibleOrigin();
@@ -115,6 +115,40 @@ bool HelloWorld::init()
         // add the sprite as a child to this layer
         this->addChild(sprite, 0);
     }
+    auto playButton = MenuItemFont::create(
+    "Play First Card", [this](Ref*) {
+        // 第一张手牌；单体攻击默认选择第一个敌人。
+        const auto result = battle_.playCardFromHand(0, 0);
+
+        CCLOG("Play result: %d, energy: %d, hand: %d",
+              static_cast<int>(result),
+              battle_.getTurnState().energy,
+              static_cast<int>(battle_.getCardPile().getHand().size()));
+    });
+
+playButton->setPosition(Vec2(
+    origin.x + visibleSize.width / 2,
+    origin.y + 100));
+
+auto endTurnButton = MenuItemFont::create(
+    "End Turn", [this](Ref*) {
+        if (battle_.endPlayerTurn()) {
+            battle_.runEnemyTurn();
+        }
+
+        CCLOG("Round: %d, player HP: %d, energy: %d",
+              battle_.getTurnState().round,
+              battle_.getPlayer().health,
+              battle_.getTurnState().energy);
+    });
+
+endTurnButton->setPosition(Vec2(
+    origin.x + visibleSize.width / 2,
+    origin.y + 50));
+
+auto battleMenu = Menu::create(playButton, endTurnButton, nullptr);
+battleMenu->setPosition(Vec2::ZERO);
+this->addChild(battleMenu, 10);
     return true;
 }
 
@@ -131,3 +165,4 @@ void HelloWorld::menuCloseCallback(Ref* pSender)
 
 
 }
+
