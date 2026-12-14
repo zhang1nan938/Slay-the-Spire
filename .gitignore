@@ -87,6 +87,13 @@ Debug.win32/
 Release.win32/
 engine/
 
+# VS / CMake 生成的可执行与中间目录
+bin/
+lib/
+Debug/
+Release/
+Win32/
+
 # binaries / temp
 *.obj
 *.exe

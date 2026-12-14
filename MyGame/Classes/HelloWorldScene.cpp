@@ -23,7 +23,11 @@
  ****************************************************************************/
 
 #include "HelloWorldScene.h"
-#include "SimpleAudioEngine.h"
+
+// 模板自带的这一行在本示例里没有实际使用。
+// cocos2d-x 4.0 已经移除 SimpleAudioEngine（audio/include 只剩 AudioEngine.h），
+// 为了保证 3.17 / 4.0 两种引擎下都能编译，这里直接删掉。
+// 需要音频时统一使用： #include "audio/include/AudioEngine.h"
 
 USING_NS_CC;
 
