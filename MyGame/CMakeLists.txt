@@ -56,51 +56,40 @@ if(APPLE OR WINDOWS)
     cocos_mark_multi_resources(common_res_files RES_TO "Resources" FOLDERS ${GAME_RES_FOLDER})
 endif()
 
-# add cross-platforms source files and header files 
+# add cross-platforms source files and header files
 list(APPEND GAME_SOURCE
      Classes/AppDelegate.cpp
      Classes/HelloWorldScene.cpp
-# ---- B 模块：model ----
-     Classes/model/Entity.cpp
-     Classes/model/StatusEffect.cpp
-     Classes/model/Player.cpp
-     Classes/model/Enemy.cpp
-     Classes/model/EnemyIntent.cpp
-     Classes/model/Relic.cpp
 
-     # ---- B 模块：data ----
-     Classes/data/CardDatabase.cpp
-     Classes/data/CardFactory.cpp
-     Classes/data/EnemyDatabase.cpp
-     Classes/data/RelicDatabase.cpp
-     Classes/data/CharacterDatabase.cpp
-     Classes/data/MapDatabase.cpp
-     Classes/data/RewardPool.cpp
+     # ---- 战斗与规则 ----
+     Classes/battle/Battle.cpp
+     Classes/battle/CardEffect.cpp
+     Classes/battle/CardPile.cpp
+
+     # ---- 内容数据 ----
+     Classes/content/CardDatabase.cpp
+     Classes/content/EntityDatabase.cpp
      )
 list(APPEND GAME_HEADER
      Classes/AppDelegate.h
      Classes/HelloWorldScene.h
-# ---- B 模块：model ----
-     Classes/model/Entity.h
-     Classes/model/StatusEffect.h
-     Classes/model/Player.h
-     Classes/model/Enemy.h
-     Classes/model/EnemyIntent.h
-     Classes/model/Relic.h
 
-     # ---- B 模块：data ----
-     Classes/data/CardDef.h
-     Classes/data/CardDatabase.h
-     Classes/data/CardFactory.h
-     Classes/data/EnemyDef.h
-     Classes/data/EnemyDatabase.h
-     Classes/data/RelicDef.h
-     Classes/data/RelicDatabase.h
-     Classes/data/CharacterDef.h
-     Classes/data/CharacterDatabase.h
-     Classes/data/MapDef.h
-     Classes/data/MapDatabase.h
-     Classes/data/RewardPool.h
+     # ---- 战斗与规则 ----
+     Classes/battle/Battle.h
+     Classes/battle/BattleObserver.h
+     Classes/battle/BattleRules.h
+     Classes/battle/Card.h
+     Classes/battle/CardEffect.h
+     Classes/battle/CardPile.h
+     Classes/battle/EntityDefinition.h
+     Classes/battle/RunState.h
+     Classes/battle/TurnState.h
+
+     # ---- 内容数据 ----
+     Classes/content/CardDatabase.h
+     Classes/content/CharacterDefinition.h
+     Classes/content/EntityDatabase.h
+     Classes/content/RelicDefinition.h
      )
 
 if(ANDROID)

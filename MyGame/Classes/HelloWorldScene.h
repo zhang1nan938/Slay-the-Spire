@@ -1,4 +1,4 @@
-/****************************************************************************
+﻿/****************************************************************************
  Copyright (c) 2017-2018 Xiamen Yaji Software Co., Ltd.
  
  http://www.cocos2d-x.org
@@ -26,6 +26,7 @@
 #define __HELLOWORLD_SCENE_H__
 
 #include "cocos2d.h"
+#include "battle/Battle.h"
 
 class HelloWorld : public cocos2d::Scene
 {
@@ -39,6 +40,8 @@ public:
     
     // implement the "static create()" method manually
     CREATE_FUNC(HelloWorld);
+    private:
+    battle::Battle battle_;
 };
 
 #endif // __HELLOWORLD_SCENE_H__
