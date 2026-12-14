@@ -275,6 +275,31 @@ battle::Card makePrayer()
     return card;
 }
 
+battle::Card makeTantrum()
+{
+    battle::Card card;
+
+    card.id = "tantrum";
+    card.name = "发泄";
+    card.cost = 1;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::RandomEnemy;
+    card.rarity = battle::CardRarity::Uncommon;
+    card.retain = true;
+    card.exhaust = true;
+
+    auto hit = makeEffect(battle::EffectKind::Damage, 3);
+    hit.repeat = battle::RepeatMode::Times;
+    hit.times = 3;
+    card.effects.push_back(hit);
+
+    // 升级：3 点伤害 ×3 → 3 点伤害 ×4。
+    hit.times = 4;
+    card.upgradedEffects.push_back(hit);
+
+    return card;
+}
+
 } // namespace
 const std::vector<battle::Card>& getAllCards()
 {
@@ -292,7 +317,8 @@ const std::vector<battle::Card>& getAllCards()
         makeMeditate(),
         makeProstration(),
         makeCrescendo(),
-        makePrayer()
+        makePrayer(),
+        makeTantrum()
     };
 
     return cards;
