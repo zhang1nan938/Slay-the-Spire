@@ -92,6 +92,32 @@ list(APPEND GAME_HEADER
      Classes/content/RelicDefinition.h
      )
 
+
+# ---- C: UI and scenes (append only) ----
+list(APPEND GAME_SOURCE
+     Classes/ui/Theme.cpp
+     Classes/ui/Art.cpp
+     Classes/ui/UiButton.cpp
+     Classes/ui/Toast.cpp
+     Classes/scene/BaseScene.cpp
+     Classes/scene/SceneRouter.cpp
+     Classes/scene/MapViewData.cpp
+     Classes/scene/MapNodeView.cpp
+     Classes/scene/MainMenuScene.cpp
+     Classes/scene/MapScene.cpp
+     )
+list(APPEND GAME_HEADER
+     Classes/ui/Theme.h
+     Classes/ui/Art.h
+     Classes/ui/UiButton.h
+     Classes/ui/Toast.h
+     Classes/scene/BaseScene.h
+     Classes/scene/SceneRouter.h
+     Classes/scene/MapViewData.h
+     Classes/scene/MapNodeView.h
+     Classes/scene/MainMenuScene.h
+     Classes/scene/MapScene.h
+     )
 if(ANDROID)
     # change APP_NAME to the share library name for Android, it's value depend on AndroidManifest.xml
     set(APP_NAME MyGame)
