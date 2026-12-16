@@ -184,6 +184,17 @@ else()
 endif()
 
 target_link_libraries(${APP_NAME} cocos2d)
+target_compile_features(${APP_NAME} PRIVATE cxx_std_14)
+
+add_executable(CardEffectTests tests/CardEffectTest.cpp Classes/battle/CardEffect.cpp Classes/content/CardDatabase.cpp)
+target_include_directories(CardEffectTests PRIVATE Classes)
+target_compile_features(CardEffectTests PRIVATE cxx_std_14)
+add_executable(BattleTests tests/BattleTest.cpp Classes/battle/Battle.cpp Classes/battle/CardPile.cpp Classes/battle/CardEffect.cpp Classes/content/CardDatabase.cpp)
+target_include_directories(BattleTests PRIVATE Classes)
+target_compile_features(BattleTests PRIVATE cxx_std_14)
+enable_testing()
+add_test(NAME CardEffectTests COMMAND CardEffectTests)
+add_test(NAME BattleTests COMMAND BattleTests)
 
 target_include_directories(${APP_NAME}
         PRIVATE Classes

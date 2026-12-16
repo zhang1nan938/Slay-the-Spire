@@ -29,8 +29,8 @@ enum class PlayCardResult {
     InvalidState
 };
 
-// Supported cards have a nonempty id/name and nonnegative cost/damage/block.
-// At least one of damage and block must be positive.
+// Cards may use legacy damage/block fields or the ordered effects list.
+// All cards need a nonempty id/name and nonnegative numeric values.
 bool isValidCard(const Card& card);
 
 // On success: spend energy, damage the enemy, then give the player block.
