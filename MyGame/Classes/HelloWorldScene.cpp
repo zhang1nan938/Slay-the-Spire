@@ -1,12 +1,11 @@
-﻿
+﻿#include "HelloWorldScene.h"
 
-#include "HelloWorldScene.h"
-
-// 模板自带的 SimpleAudioEngine 在本示例里没有实际使用；
-// cocos2d-x 4.0 已移除该头文件，为了保证 3.17 / 4.0 两端都能编译，这里不引入。
-#include "content/EntityDatabase.h"
-#include "content/CardDatabase.h"
 #include "battle/RunState.h"
+#include "content/CharacterDefinition.h"
+#include "content/EntityDatabase.h"
+
+#include <vector>
+
 USING_NS_CC;
 
 Scene* HelloWorld::createScene()
@@ -14,157 +13,169 @@ Scene* HelloWorld::createScene()
     return HelloWorld::create();
 }
 
-// Print useful error message instead of segfaulting when files are not there.
-static void problemLoading(const char* filename)
-{
-    printf("Error while loading: %s\n", filename);
-    printf("Depending on how you compiled you might have to add 'Resources/' in front of filenames in HelloWorldScene.cpp\n");
-}
-
-// on "init" you need to initialize your instance
 bool HelloWorld::init()
 {
-    //////////////////////////////
-    // 1. super init first
-    if ( !Scene::init() )
-    {  
-    return false;
+    if (!Scene::init()) {
+        return false;
     }
+
+    // 1. 从 B 提供的角色配置读取初始数据。
+    const auto character = content::getMilkDragonDefinition();
+
     battle::RunState run;
-run.characterId = "milk_dragon";
-run.maxHealth = 70;
-run.playerHealth = 70;
-run.deckCardIds = {
-    "strike", "strike", "strike", "strike", "strike",
-    "defend", "defend", "defend", "defend", "defend",
-    "calm", "wrath"
-};
-run.relicIds = {"milk_egg"};
+    run.characterId = character.entity.id;
+    run.maxHealth = character.entity.maxHealth;
+    run.playerHealth = character.entity.maxHealth;
+    run.deckCardIds = character.startingDeck;
+    run.relicIds = character.startingRelics;
 
-std::vector<battle::EntityDefinition> enemies = {
-    {"slime_a", "Slime A", 30},
-    {"slime_b", "Slime B", 30}
-};
+    // 测试遗物：正式交接时可删除这两行。
+    run.relicIds.push_back("test_attack_energy");
+    run.relicIds.push_back("test_empty_hand_block");
 
-if (!battle_.start(run, enemies, 12345u)) {
-    CCLOG("Battle start failed: check card IDs and definitions.");
-    return false;
-}
+    // 2. 读取测试敌人的配置和意图循环。
+    std::vector<battle::EntityDefinition> enemies = {
+        content::getTestEnemyDefinition()
+    };
 
-    auto visibleSize = Director::getInstance()->getVisibleSize();
-    Vec2 origin = Director::getInstance()->getVisibleOrigin();
-
-    /////////////////////////////
-    // 2. add a menu item with "X" image, which is clicked to quit the program
-    //    you may modify it.
-
-    // add a "close" icon to exit the progress. it's an autorelease object
-    auto closeItem = MenuItemImage::create(
-                                           "CloseNormal.png",
-                                           "CloseSelected.png",
-                                           CC_CALLBACK_1(HelloWorld::menuCloseCallback, this));
-
-    if (closeItem == nullptr ||
-        closeItem->getContentSize().width <= 0 ||
-        closeItem->getContentSize().height <= 0)
-    {
-        problemLoading("'CloseNormal.png' and 'CloseSelected.png'");
-    }
-    else
-    {
-        float x = origin.x + visibleSize.width - closeItem->getContentSize().width/2;
-        float y = origin.y + closeItem->getContentSize().height/2;
-        closeItem->setPosition(Vec2(x,y));
+    // 只启动一次战斗。
+    if (!battle_.start(run, enemies, 12345u)) {
+        CCLOG("Battle start failed: check cards, relics and enemies.");
+        return false;
     }
 
-    // create menu, it's an autorelease object
-    auto menu = Menu::create(closeItem, NULL);
-    menu->setPosition(Vec2::ZERO);
-    this->addChild(menu, 1);
+    const auto visibleSize =
+        Director::getInstance()->getVisibleSize();
+    const Vec2 origin = Director::getInstance()->getVisibleOrigin();
 
-    /////////////////////////////
-    // 3. add your codes below...
+    // 3. 标题。
+    auto title = Label::createWithSystemFont(
+        "Battle Test", "Arial", 28);
 
-    // add a label shows "Hello World"
-    // create and initialize a label
+    title->setPosition(Vec2(
+        origin.x + visibleSize.width / 2,
+        origin.y + visibleSize.height - 40));
 
-    auto label = Label::createWithTTF("Hello World", "fonts/Marker Felt.ttf", 24);
-    if (label == nullptr)
-    {
-        problemLoading("'fonts/Marker Felt.ttf'");
-    }
-    else
-    {
-        // position the label on the center of the screen
-        label->setPosition(Vec2(origin.x + visibleSize.width/2,
-                                origin.y + visibleSize.height - label->getContentSize().height));
+    addChild(title, 1);
 
-        // add the label as a child to this layer
-        this->addChild(label, 1);
-    }
+    // 4. 简单状态文字。
+    auto statusLabel = Label::createWithSystemFont(
+        "", "Arial", 18);
 
-    // add "HelloWorld" splash screen"
-    auto sprite = Sprite::create("HelloWorld.png");
-    if (sprite == nullptr)
-    {
-        problemLoading("'HelloWorld.png'");
-    }
-    else
-    {
-        // position the sprite on the center of the screen
-        sprite->setPosition(Vec2(visibleSize.width/2 + origin.x, visibleSize.height/2 + origin.y));
+    statusLabel->setAnchorPoint(Vec2(0, 1));
+    statusLabel->setPosition(Vec2(
+        origin.x + 20,
+        origin.y + visibleSize.height - 80));
 
-        // add the sprite as a child to this layer
-        this->addChild(sprite, 0);
-    }
-    auto playButton = MenuItemFont::create(
-    "Play First Card", [this](Ref*) {
-        // 第一张手牌；单体攻击默认选择第一个敌人。
-        const auto result = battle_.playCardFromHand(0, 0);
+    addChild(statusLabel, 1);
 
-        CCLOG("Play result: %d, energy: %d, hand: %d",
-              static_cast<int>(result),
-              battle_.getTurnState().energy,
-              static_cast<int>(battle_.getCardPile().getHand().size()));
-    });
+    // 每次操作后刷新文字。正式战斗 UI 以后由 C 接管。
+    auto refreshStatus = [this, statusLabel]() {
+        const auto& player = battle_.getPlayer();
+        const auto& turn = battle_.getTurnState();
+        const auto& pile = battle_.getCardPile();
 
-playButton->setPosition(Vec2(
-    origin.x + visibleSize.width / 2,
-    origin.y + 100));
+        std::string text = StringUtils::format(
+            "Round: %d   HP: %d   Block: %d   Energy: %d\n"
+            "Hand: %d   Draw: %d   Discard: %d   Exhaust: %d\n",
+            turn.round,
+            player.health,
+            player.block,
+            turn.energy,
+            static_cast<int>(pile.getHand().size()),
+            static_cast<int>(pile.getDrawPile().size()),
+            static_cast<int>(pile.getDiscardPile().size()),
+            static_cast<int>(pile.getExhaustPile().size()));
 
-auto endTurnButton = MenuItemFont::create(
-    "End Turn", [this](Ref*) {
-        if (battle_.endPlayerTurn()) {
-            battle_.runEnemyTurn();
+        text += "Hand IDs: ";
+        for (const auto& id : pile.getHand()) {
+            text += id + " ";
         }
 
-        CCLOG("Round: %d, player HP: %d, energy: %d",
-              battle_.getTurnState().round,
-              battle_.getPlayer().health,
-              battle_.getTurnState().energy);
-    });
+        const auto& enemyStates = battle_.getEnemies();
+        for (std::size_t i = 0; i < enemyStates.size(); ++i) {
+            text += StringUtils::format(
+                "\nEnemy %d: HP %d   Block %d",
+                static_cast<int>(i + 1),
+                enemyStates[i].health,
+                enemyStates[i].block);
+        }
 
-endTurnButton->setPosition(Vec2(
-    origin.x + visibleSize.width / 2,
-    origin.y + 50));
+        if (battle_.isFinished()) {
+            text += battle_.getResult() ==
+                    battle::BattleResult::PlayerWon
+                ? "\nYOU WIN"
+                : "\nYOU LOSE";
+        }
 
-auto battleMenu = Menu::create(playButton, endTurnButton, nullptr);
-battleMenu->setPosition(Vec2::ZERO);
-this->addChild(battleMenu, 10);
+        statusLabel->setString(text);
+    };
+
+    // 5. 打出第一张手牌，自动选择第一个存活敌人。
+    auto playButton = MenuItemFont::create(
+        "Play First Card",
+        [this, refreshStatus](Ref*) {
+            int targetIndex = -1;
+
+            const auto& enemyStates = battle_.getEnemies();
+            for (std::size_t i = 0; i < enemyStates.size(); ++i) {
+                if (enemyStates[i].health > 0) {
+                    targetIndex = static_cast<int>(i);
+                    break;
+                }
+            }
+
+            const auto result =
+                battle_.playCardFromHand(0, targetIndex);
+
+            CCLOG("Play result: %d",
+                  static_cast<int>(result));
+
+            refreshStatus();
+        });
+
+    playButton->setPosition(Vec2(
+        origin.x + visibleSize.width / 2,
+        origin.y + 110));
+
+    // 6. 结束玩家回合，然后执行敌人行动。
+    auto endTurnButton = MenuItemFont::create(
+        "End Turn",
+        [this, refreshStatus](Ref*) {
+            if (battle_.endPlayerTurn()) {
+                battle_.runEnemyTurn();
+            }
+
+            refreshStatus();
+        });
+
+    endTurnButton->setPosition(Vec2(
+        origin.x + visibleSize.width / 2,
+        origin.y + 65));
+
+    // 7. 退出按钮。
+    auto closeButton = MenuItemFont::create(
+        "Exit",
+        CC_CALLBACK_1(HelloWorld::menuCloseCallback, this));
+
+    closeButton->setPosition(Vec2(
+        origin.x + visibleSize.width - 50,
+        origin.y + 25));
+
+    auto menu = Menu::create(
+        playButton,
+        endTurnButton,
+        closeButton,
+        nullptr);
+
+    menu->setPosition(Vec2::ZERO);
+    addChild(menu, 10);
+
+    refreshStatus();
     return true;
 }
 
-
-void HelloWorld::menuCloseCallback(Ref* pSender)
+void HelloWorld::menuCloseCallback(Ref* sender)
 {
-    //Close the cocos2d-x game scene and quit the application
     Director::getInstance()->end();
-
-    /*To navigate back to native iOS screen(if present) without quitting the application  ,do not use Director::getInstance()->end() as given above,instead trigger a custom event created in RootViewController.mm as below*/
-
-    //EventCustom customEndEvent("game_scene_close_event");
-    //_eventDispatcher->dispatchEvent(&customEndEvent);
-
-
 }
-
