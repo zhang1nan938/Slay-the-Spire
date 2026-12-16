@@ -99,24 +99,40 @@ list(APPEND GAME_SOURCE
      Classes/ui/Art.cpp
      Classes/ui/UiButton.cpp
      Classes/ui/Toast.cpp
+     Classes/ui/CardText.cpp
+     Classes/ui/CardView.cpp
+     Classes/ui/EntityView.cpp
+     Classes/ui/BattleHud.cpp
+     Classes/ui/BattleLogView.cpp
+     Classes/ui/BattleFx.cpp
      Classes/scene/BaseScene.cpp
      Classes/scene/SceneRouter.cpp
      Classes/scene/MapViewData.cpp
      Classes/scene/MapNodeView.cpp
      Classes/scene/MainMenuScene.cpp
      Classes/scene/MapScene.cpp
+     Classes/scene/CharacterSelectScene.cpp
+     Classes/scene/BattleScene.cpp
      )
 list(APPEND GAME_HEADER
      Classes/ui/Theme.h
      Classes/ui/Art.h
      Classes/ui/UiButton.h
      Classes/ui/Toast.h
+     Classes/ui/CardText.h
+     Classes/ui/CardView.h
+     Classes/ui/EntityView.h
+     Classes/ui/BattleHud.h
+     Classes/ui/BattleLogView.h
+     Classes/ui/BattleFx.h
      Classes/scene/BaseScene.h
      Classes/scene/SceneRouter.h
      Classes/scene/MapViewData.h
      Classes/scene/MapNodeView.h
      Classes/scene/MainMenuScene.h
      Classes/scene/MapScene.h
+     Classes/scene/CharacterSelectScene.h
+     Classes/scene/BattleScene.h
      )
 if(ANDROID)
     # change APP_NAME to the share library name for Android, it's value depend on AndroidManifest.xml
