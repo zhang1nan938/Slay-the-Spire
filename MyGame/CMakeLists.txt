@@ -29,6 +29,13 @@ set(APP_NAME MyGame)
 
 project(${APP_NAME})
 
+# 统一按 UTF-8 读取源码。中文 Windows 下 MSVC 默认使用 GBK 代码页，
+# UTF-8 的中文注释会被错误解码：行尾的半个汉字会吞掉换行，
+# 把下一行代码并进注释，进而导致结构体/函数体花括号失配、整文件报错。
+if(MSVC)
+    add_compile_options(/utf-8)
+endif()
+
 # Select the runnable game when this CMake solution opens in Visual Studio.
 set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT ${APP_NAME})
 
@@ -49,16 +56,68 @@ if(APPLE OR WINDOWS)
     cocos_mark_multi_resources(common_res_files RES_TO "Resources" FOLDERS ${GAME_RES_FOLDER})
 endif()
 
-# add cross-platforms source files and header files 
+# add cross-platforms source files and header files
 list(APPEND GAME_SOURCE
      Classes/AppDelegate.cpp
      Classes/HelloWorldScene.cpp
+
+     # ---- 战斗与规则 ----
+     Classes/battle/Battle.cpp
+     Classes/battle/CardEffect.cpp
+     Classes/battle/CardPile.cpp
+
+     # ---- 内容数据 ----
+     Classes/content/CardDatabase.cpp
+     Classes/content/EntityDatabase.cpp
      )
 list(APPEND GAME_HEADER
      Classes/AppDelegate.h
      Classes/HelloWorldScene.h
+
+     # ---- 战斗与规则 ----
+     Classes/battle/Battle.h
+     Classes/battle/BattleObserver.h
+     Classes/battle/BattleRules.h
+     Classes/battle/Card.h
+     Classes/battle/CardEffect.h
+     Classes/battle/CardPile.h
+     Classes/battle/EntityDefinition.h
+     Classes/battle/RunState.h
+     Classes/battle/TurnState.h
+
+     # ---- 内容数据 ----
+     Classes/content/CardDatabase.h
+     Classes/content/CharacterDefinition.h
+     Classes/content/EntityDatabase.h
+     Classes/content/RelicDefinition.h
      )
 
+
+# ---- C: UI and scenes (append only) ----
+list(APPEND GAME_SOURCE
+     Classes/ui/Theme.cpp
+     Classes/ui/Art.cpp
+     Classes/ui/UiButton.cpp
+     Classes/ui/Toast.cpp
+     Classes/scene/BaseScene.cpp
+     Classes/scene/SceneRouter.cpp
+     Classes/scene/MapViewData.cpp
+     Classes/scene/MapNodeView.cpp
+     Classes/scene/MainMenuScene.cpp
+     Classes/scene/MapScene.cpp
+     )
+list(APPEND GAME_HEADER
+     Classes/ui/Theme.h
+     Classes/ui/Art.h
+     Classes/ui/UiButton.h
+     Classes/ui/Toast.h
+     Classes/scene/BaseScene.h
+     Classes/scene/SceneRouter.h
+     Classes/scene/MapViewData.h
+     Classes/scene/MapNodeView.h
+     Classes/scene/MainMenuScene.h
+     Classes/scene/MapScene.h
+     )
 if(ANDROID)
     # change APP_NAME to the share library name for Android, it's value depend on AndroidManifest.xml
     set(APP_NAME MyGame)
@@ -149,7 +208,16 @@ elseif(WINDOWS)
     cocos_copy_target_dll(${APP_NAME})
 endif()
 
-if(LINUX OR WINDOWS)
-    set(APP_RES_DIR "$<TARGET_FILE_DIR:${APP_NAME}>/Resources")
-    cocos_copy_target_res(${APP_NAME} COPY_TO ${APP_RES_DIR} FOLDERS ${GAME_RES_FOLDER})
+if(WINDOWS)
+    # cocos2d-x 4.0 自带的资源拷贝函数依赖 CMAKE_CFG_INTDIR（VS 下是 $(Configuration)），
+    # 与 CMake 4.x 不兼容。这里直接用 add_custom_command 把 Resources 拷到 exe 旁边。
+    set(APP_RES_DIR "${CMAKE_BINARY_DIR}/bin/${APP_NAME}/$<CONFIG>/Resources")
+    add_custom_command(TARGET ${APP_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${APP_RES_DIR}"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${GAME_RES_FOLDER}" "${APP_RES_DIR}"
+        COMMENT "Copying resources to ${APP_RES_DIR}"
+    )
+elseif(LINUX)
+    cocos_get_resource_path(APP_RES_DIR ${APP_NAME})
+    cocos_copy_target_res(${APP_NAME} LINK_TO ${APP_RES_DIR} FOLDERS ${GAME_RES_FOLDER})
 endif()

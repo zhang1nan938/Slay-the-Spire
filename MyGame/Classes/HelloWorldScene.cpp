@@ -1,7 +1,9 @@
 ﻿
 
 #include "HelloWorldScene.h"
-#include "SimpleAudioEngine.h"
+
+// 模板自带的 SimpleAudioEngine 在本示例里没有实际使用；
+// cocos2d-x 4.0 已移除该头文件，为了保证 3.17 / 4.0 两端都能编译，这里不引入。
 #include "content/EntityDatabase.h"
 #include "content/CardDatabase.h"
 #include "battle/RunState.h"
