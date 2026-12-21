@@ -2,6 +2,7 @@
 
 #include "scene/MainMenuScene.h"
 #include "scene/MapScene.h"
+#include "scene/RoomScene.h"
 
 USING_NS_CC;
 
@@ -12,6 +13,10 @@ SceneRouter& SceneRouter::get() {
 
 void SceneRouter::gotoMainMenu() {
     switchTo(MainMenuScene::createScene());
+}
+
+void SceneRouter::gotoRoom() {
+    switchTo(RoomScene::createScene());
 }
 
 void SceneRouter::gotoMap() {

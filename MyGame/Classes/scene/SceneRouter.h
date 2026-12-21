@@ -4,7 +4,7 @@
 
 /**
  * 场景路由器：所有跳转集中在这里，场景之间不互相 include。
- * 目前只接了主菜单与地图；选角/战斗/奖励/结算在后续周次接入。
+ * 主菜单、地图与联机房间共用同一个切换入口。
  */
 class SceneRouter {
 public:
@@ -12,6 +12,7 @@ public:
 
     void gotoMainMenu();
     void gotoMap();
+    void gotoRoom();
 
     /// BaseScene::onEnter 调用，解除防重入标记
     void notifySceneEntered();

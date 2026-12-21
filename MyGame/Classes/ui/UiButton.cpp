@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "ui/Theme.h"
+#include "app/SettingsLayer.h"
 
 USING_NS_CC;
 
@@ -65,7 +66,10 @@ bool UiButton::init(const std::string& text,
         _pressed = false;
         redraw();
         if (inside && _enabled && _onClick) {
-            _onClick();
+            // 回调可能移除并重建当前手牌按钮，先保存一份回调。
+            const auto click = _onClick;
+            SettingsLayer::playClick();
+            click();
         }
     };
     touchListener->onTouchCancelled = [this](Touch*, Event*) {
@@ -106,6 +110,9 @@ void UiButton::setText(const std::string& text) {
 }
 
 bool UiButton::hitTest(const Vec2& worldPos) const {
+    for (const Node* n = this; n; n = n->getParent()) {
+        if (!n->isVisible() || n->getScaleX() == 0 || n->getScaleY() == 0) return false;
+    }
     const Vec2 local = convertToNodeSpace(worldPos);
     return Rect(-_size.width * 0.5f, -_size.height * 0.5f, _size.width, _size.height).containsPoint(local);
 }
@@ -154,9 +161,9 @@ void UiButton::redraw() {
     }
 
     if (!_enabled) {
-        fill = Theme::withAlpha(fill, 0.30f);
-        border = Theme::withAlpha(border, 0.25f);
-        textColor = Theme::TEXT_FAINT;
+        fill = Color4F(0.090f, 0.105f, 0.135f, 1.0f);
+        border = Color4F(0.175f, 0.195f, 0.225f, 1.0f);
+        textColor = Color4F(0.49f, 0.52f, 0.58f, 1.0f);
     }
 
     if (_label != nullptr) {

@@ -23,7 +23,7 @@
 # THE SOFTWARE.
 # ****************************************************************************/
 
-cmake_minimum_required(VERSION 3.6)
+cmake_minimum_required(VERSION 3.15)
 
 set(APP_NAME MyGame)
 
@@ -36,10 +36,54 @@ if(MSVC)
     add_compile_options(/utf-8)
 endif()
 
+set(COCOS2DX_ROOT_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cocos2d" CACHE PATH "Cocos2d-x 3.17.2 directory")
+
+option(D_TESTS_ONLY "Build the console tests without compiling the Cocos engine" OFF)
+set(RAPIDJSON_DIR "${COCOS2DX_ROOT_PATH}/external/json" CACHE PATH "RapidJSON 1.1.0 headers")
+if(NOT EXISTS "${RAPIDJSON_DIR}/document.h")
+    message(FATAL_ERROR "Need RapidJSON headers. See scripts/setup-engine.ps1 or specify RAPIDJSON_DIR.")
+endif()
+
+set(LAN_SOURCES
+    Classes/network/NetworkTransport.cpp
+    Classes/network/CommandCodec.cpp
+    Classes/network/CoopBattle.cpp
+    Classes/network/BattleSync.cpp)
+set(LAN_HEADERS
+    Classes/network/NetworkTransport.h
+    Classes/network/CommandCodec.h
+    Classes/network/CoopBattle.h
+    Classes/network/BattleSync.h
+    Classes/network/RoomState.h)
+
+# 独立控制台测试不初始化窗口、音频或 OpenGL。
+include(CTest)
+if(BUILD_TESTING)
+    add_library(TestCore STATIC
+        Classes/battle/Battle.cpp Classes/battle/CardPile.cpp
+        Classes/battle/CardEffect.cpp Classes/content/CardDatabase.cpp
+        ${LAN_SOURCES} ${LAN_HEADERS})
+    target_compile_features(TestCore PUBLIC cxx_std_14)
+    target_include_directories(TestCore PUBLIC Classes PRIVATE "${RAPIDJSON_DIR}")
+    if(WIN32)
+        target_link_libraries(TestCore PUBLIC ws2_32)
+    endif()
+    foreach(suite IN ITEMS CardEffect Battle Transport CoopBattle Network)
+        add_executable(${suite}Tests tests/${suite}Test.cpp)
+        target_link_libraries(${suite}Tests PRIVATE TestCore)
+        add_test(NAME ${suite}Tests COMMAND ${suite}Tests)
+        set_tests_properties(${suite}Tests PROPERTIES TIMEOUT 45)
+    endforeach()
+endif()
+if(D_TESTS_ONLY)
+    return()
+endif()
 # Select the runnable game when this CMake solution opens in Visual Studio.
 set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT ${APP_NAME})
+if(NOT EXISTS "${COCOS2DX_ROOT_PATH}/cocos/CMakeLists.txt")
+    message(FATAL_ERROR "Cocos2d-x 3.17.2 not found. See scripts/setup-engine.ps1.")
+endif()
 
-set(COCOS2DX_ROOT_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cocos2d)
 set(CMAKE_MODULE_PATH ${COCOS2DX_ROOT_PATH}/cmake/Modules/)
 
 include(CocosBuildSet)
@@ -118,6 +162,10 @@ list(APPEND GAME_HEADER
      Classes/scene/MainMenuScene.h
      Classes/scene/MapScene.h
      )
+# ---- D: 双人合作、房间和设置 ----
+list(APPEND GAME_SOURCE ${LAN_SOURCES} Classes/scene/RoomScene.cpp Classes/app/SettingsLayer.cpp)
+list(APPEND GAME_HEADER ${LAN_HEADERS} Classes/scene/RoomScene.h Classes/app/SettingsLayer.h)
+
 if(ANDROID)
     # change APP_NAME to the share library name for Android, it's value depend on AndroidManifest.xml
     set(APP_NAME MyGame)
@@ -186,15 +234,10 @@ endif()
 target_link_libraries(${APP_NAME} cocos2d)
 target_compile_features(${APP_NAME} PRIVATE cxx_std_14)
 
-add_executable(CardEffectTests tests/CardEffectTest.cpp Classes/battle/CardEffect.cpp Classes/content/CardDatabase.cpp)
-target_include_directories(CardEffectTests PRIVATE Classes)
-target_compile_features(CardEffectTests PRIVATE cxx_std_14)
-add_executable(BattleTests tests/BattleTest.cpp Classes/battle/Battle.cpp Classes/battle/CardPile.cpp Classes/battle/CardEffect.cpp Classes/content/CardDatabase.cpp)
-target_include_directories(BattleTests PRIVATE Classes)
-target_compile_features(BattleTests PRIVATE cxx_std_14)
-enable_testing()
-add_test(NAME CardEffectTests COMMAND CardEffectTests)
-add_test(NAME BattleTests COMMAND BattleTests)
+if(WIN32)
+    target_link_libraries(${APP_NAME} ws2_32)
+endif()
+target_include_directories(${APP_NAME} PRIVATE "${RAPIDJSON_DIR}")
 
 target_include_directories(${APP_NAME}
         PRIVATE Classes
@@ -217,10 +260,20 @@ if(APPLE)
     endif()
 elseif(WINDOWS)
     cocos_copy_target_dll(${APP_NAME})
+    # Cocos 3.17.2 的 OpenAL / Vorbis 使用 VC++ 2012 x86 运行库。
+    # 从同一官方 SDK 复制到 exe 旁边，不修改系统目录。
+    set(COCOS_AUDIO_CRT "${COCOS2DX_ROOT_PATH}/tools/cocos2d-console/plugins/plugin_jscompile/bin/msvcr110.dll")
+    if(EXISTS "${COCOS_AUDIO_CRT}" AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+        add_custom_command(TARGET ${APP_NAME} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${COCOS_AUDIO_CRT}"
+                    "$<TARGET_FILE_DIR:${APP_NAME}>/msvcr110.dll" VERBATIM)
+    else()
+        message(WARNING "Audio needs the Microsoft Visual C++ 2012 x86 redistributable.")
+    endif()
 endif()
 
 if(WINDOWS)
-    # cocos2d-x 4.0 自带的资源拷贝函数依赖 CMAKE_CFG_INTDIR（VS 下是 $(Configuration)），
+    # 旧版引擎自带的资源拷贝函数依赖 CMAKE_CFG_INTDIR（VS 下是 $(Configuration)），
     # 与 CMake 4.x 不兼容。这里直接用 add_custom_command 把 Resources 拷到 exe 旁边。
     set(APP_RES_DIR "${CMAKE_BINARY_DIR}/bin/${APP_NAME}/$<CONFIG>/Resources")
     add_custom_command(TARGET ${APP_NAME} POST_BUILD
