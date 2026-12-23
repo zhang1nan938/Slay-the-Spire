@@ -1,0 +1,72 @@
+# 战斗界面与角色/卡牌设计（C 部分）
+
+> **v0.2 更新：新素材与打击特效**
+> - 卡面改为预渲染：使用用户提供的暗金卡框，叠加卡图、费用章、行楷牌名、楷体描述；
+>   生成在 `Resources/art/cards/full/<id>.png`，`CardView` 只负责悬停/选中/可打出状态。
+> - 角色：奶龙用用户最新提供的黄色动作姿态图（原比例、不加冠）；霜龙用蓝色蛇龙素材（水平翻转，面向右）。
+> - 敌人：骨蜈蚣（面向左）、翼狼（面向左），首场战斗使用它们。
+> - 背景：`scenes/dalle2` 裁 16:9、压暗、雾气，写入 `art/battle/bg_battle.jpg`。
+> - 打击特效：新增 `ui/BattleFx`，提供斩击、火花、命中闪光、伤害/护甲数字、护盾波、
+>   姿态环、屏幕闪；`EntityView` 受击闪红 + 抖动，敌人攻击前冲。
+
+## 一、接入了队友的哪些东西
+
+| 来源 | 内容 | C 的用法 |
+| --- | --- | --- |
+| A `Classes/battle` | `Battle` 门面、`Card`/`EffectSpec`、`CardPile`、`TurnState`、`BattleObserver`、`RunState` | 战斗场景只调用 `start` / `playCardFromHand` / `endPlayerTurn` / `runEnemyTurn` / 查询接口，不改规则 |
+| B `Classes/content` | `CardDatabase`（13 张牌）、`CharacterDefinition`（奶龙）、`EntityDatabase` | 卡面、牌组、角色数据；缺的敌人配置暂由 C 的 `CharacterPresets.h` 补 |
+| 共用 | `EntityDefinition`（id/name/maxHealth） | 敌人配置与战斗初始化 |
+
+## 二、角色设计（2 个）
+
+| 角色 | 生命 | 初始牌组 | 机制 |
+| --- | --- | --- | --- |
+| 奶龙 | 70 | 5 打击 / 5 防御 / 平静 / 愤怒 | 平静姿态下退出返 2 能量；愤怒姿态双方伤害 ×2 |
+| 霜龙 | 64 | 4 打击 / 3 防御 / 奶龙连击 / 惊鸿一瞥 / 五体投地 / 渐强 | 用连击与护甲打消耗，靠渐强切入愤怒 |
+
+- 立绘改用用户提供的素材（黄色奶龙、蓝色蛇龙），保持原始比例；选角界面展示立绘、生命、机制说明和初始牌组摘要。
+
+## 三、卡牌设计（13 张）
+
+卡面结构：费用圆、插画（slaytheweb `public/images/cards` 公有领域/开源素材）、名称、自动生成的描述、类型色带；悬停放大 1.10 并上浮，选中金边。
+
+| id | 名称 | 费用 | 效果 | 插画 |
+| --- | --- | --- | --- | --- |
+| strike | 打击 | 1 | 造成 6 伤害 | 4.jpg |
+| defend | 防御 | 1 | 获得 5 护甲 | t.jpg |
+| calm | 平静 | 2 | 8 护甲 + 进入平静 | mask-of-the-faceless.png |
+| wrath | 愤怒 | 2 | 9 伤害 + 进入愤怒 | henry-stares-back.jpg |
+| milk_egg_card | 奶蛋 | 0 | 获得 1 能量 | poured-millions-of-bubbles.jpg |
+| milk_combo | 奶龙连击 | 1 | 3 伤害 ×3 | ritual-rain.png |
+| milk_laugh | 奶龙大笑 | 1 | 平静时退出并抽 3 | serpentine-dancer.jpg |
+| milk_gloom | 奶龙忧郁 | 2 | 获得 12 护甲 | soul-drain.png |
+| glance | 惊鸿一瞥 | 1 | 全体 10 伤害（每敌一次） | h-sperling-horrified.jpg |
+| meditate | 沉思 | 1 | 进入平静（消耗） | codices.jpg |
+| prostration | 五体投地 | 1 | 5 伤害 + 5 护甲；敌攻时虚弱，否则易伤 | bare-feet-of-god.jpg |
+| crescendo | 渐强 | 1 | 进入愤怒（消耗） | a-line-of-composed-type.jpg |
+| prayer | 祈祷 | 1 | 全体 1 易伤 + 1 虚弱 | angel-messenger.jpg |
+
+描述由 `ui/CardText` 从 `EffectSpec` 自动生成，B 以后在 `Card::description` 填了会优先使用。
+
+## 四、战斗场景
+
+- 布局：左玩家、右 1–2 名敌人、底部扇形手牌、左下能量球、右下结束回合、右侧可收起战斗日志。
+- 敌人：深渊潜水者（32 血，攻 7）、海妖（38 血，攻 6），来自 slaythespireweb 怪物 sprite sheet 的裁剪。
+- 意图：每回合开始显示“攻击 N / 蓄力”，由 `Battle::setEnemyIntent` 设置；每 3 回合休息一次。
+- 操作：点牌选中（需要目标的牌）→ 点敌人打出；无目标牌直接打出；空点取消；能量不足/非我方回合有 Toast 提示。
+- 回合：结束回合 → 敌人前冲/玩家受击动画 → `runEnemyTurn` → 刷新意图与手牌。
+- 结算：胜利/失败遮罩，提供返回地图、返回主菜单、失败重试。
+- 日志：记录战斗开始、出牌、结束回合、敌人总伤害、回合数、胜负。
+
+## 五、素材与许可
+
+- 卡牌插画、怪物素材来自开源项目 Slay the Web 的 `public/images`（该项目采用 MIT/CC 授权，具体逐图来源见其仓库）。
+- 角色立绘、战斗背景、UI 图标由 `tools/gen_battle_art.py` 生成。
+- 若正式发布，需在 README 中逐项标注第三方素材来源与许可。
+
+## 六、已知限制（后续接 A/B）
+
+- 中毒目前只显示层数，A 的 `runEnemyTurn` 会清零，尚未实现毒伤结算。
+- 敌人只有“攻击 / 蓄力”两种意图，没有护甲与多段攻击数据。
+- 遗物只显示“奶蛋”，未做触发动画。
+- 战后奖励、地图节点与战斗的 RunState 串联尚未接入。

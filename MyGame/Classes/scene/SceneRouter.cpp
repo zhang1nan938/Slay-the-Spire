@@ -1,5 +1,7 @@
 ﻿#include "scene/SceneRouter.h"
 
+#include "scene/BattleScene.h"
+#include "scene/CharacterSelectScene.h"
 #include "scene/MainMenuScene.h"
 #include "scene/MapScene.h"
 
@@ -16,6 +18,15 @@ void SceneRouter::gotoMainMenu() {
 
 void SceneRouter::gotoMap() {
     switchTo(MapScene::createScene());
+}
+
+void SceneRouter::gotoCharacterSelect() {
+    switchTo(CharacterSelectScene::createScene());
+}
+
+void SceneRouter::gotoBattle(const std::string& characterId) {
+    _characterId = characterId;
+    switchTo(BattleScene::createScene(characterId));
 }
 
 void SceneRouter::switchTo(Scene* scene) {

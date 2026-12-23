@@ -1,4 +1,4 @@
-﻿#include "scene/MapScene.h"
+#include "scene/MapScene.h"
 
 #include <algorithm>
 #include <cmath>
@@ -344,19 +344,21 @@ void MapScene::onNodeClicked(int nodeId) {
     std::string message;
     switch (node->type) {
         case MapNodeType::Battle:
-            message = "进入普通战斗 · 战斗界面将在 W2 接入";
-            break;
         case MapNodeType::Elite:
-            message = "进入精英战斗 · 战斗界面将在 W2 接入";
-            break;
+        case MapNodeType::Boss: {
+            const std::string& characterId = SceneRouter::get().currentCharacterId();
+            if (characterId.empty()) {
+                SceneRouter::get().gotoCharacterSelect();
+            } else {
+                SceneRouter::get().gotoBattle(characterId);
+            }
+            return;
+        }
         case MapNodeType::Rest:
             message = "到达休息处 · 回血面板待接入";
             break;
         case MapNodeType::Treasure:
             message = "打开宝箱 · 奖励面板待接入";
-            break;
-        case MapNodeType::Boss:
-            message = "首领战 · 六火守卫（战斗界面待接入）";
             break;
     }
     Toast::show(this, message, 2.2f);

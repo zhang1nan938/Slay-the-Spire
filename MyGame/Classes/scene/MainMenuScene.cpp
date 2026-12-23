@@ -110,7 +110,7 @@ void MainMenuScene::buildMenuPanel() {
     };
 
     const MenuItem items[6] = {
-        {"开始游戏", UiButton::Style::Primary, []() { SceneRouter::get().gotoMap(); }},
+        {"开始游戏", UiButton::Style::Primary, []() { SceneRouter::get().gotoCharacterSelect(); }},
         {"联机对战", UiButton::Style::Ghost, []() {
              Toast::show(Director::getInstance()->getRunningScene(), "联机房间由 D 负责，尚未接入");
          }},
