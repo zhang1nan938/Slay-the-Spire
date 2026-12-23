@@ -79,6 +79,11 @@ public:
                 return false;
             }
 
+            if (!relic->requiredCharacterId.empty() &&
+                relic->requiredCharacterId != run.characterId) {
+                return false;
+            }
+
             for (const auto& effect : relic->effects) {
                 if (effect.amount < 0 || effect.amount > 1000) {
                     return false;
@@ -124,6 +129,11 @@ public:
         turn_.phase = BattlePhase::PlayerTurn;
 
         stance_ = StanceKind::None;
+        mantra_ = 0;
+        totalMantraGained_ = 0;
+        pendingDeath_ = false;
+        extraTurnRequested_ = false;
+        powers_.clear();
         result_ = BattleResult::None;
 
         relicIds_ = run.relicIds;
@@ -193,6 +203,26 @@ public:
     StanceKind getStance() const
     {
         return stance_;
+    }
+
+    int getMantra() const { return mantra_; }
+    int getTotalMantraGained() const { return totalMantraGained_; }
+    bool isPendingDeath() const { return pendingDeath_; }
+
+    const std::vector<std::string>& getPowers() const
+    {
+        return powers_;
+    }
+
+    void gainMantra(int amount)
+    {
+        if (amount <= 0) return;
+        mantra_ += amount;
+        totalMantraGained_ += amount;
+        while (mantra_ >= 10) {
+            mantra_ -= 10;
+            enterStance(StanceKind::Divinity);
+        }
     }
 
     BattleResult getResult() const
@@ -292,13 +322,14 @@ public:
             }
         }
 
-        if (turn_.energy < card.cost) {
+        const int actualCost = (std::max)(0, card.cost + pile_.getHandCostDelta(handIndex));
+        if (turn_.energy < actualCost) {
             return PlayCardResult::NotEnoughEnergy;
         }
 
         // 所有失败检查完成后才扣费、移牌。
         resolving_ = true;
-        turn_.energy -= card.cost;
+        turn_.energy -= actualCost;
         pile_.removeFromHand(handIndex);
 
         // 大笑的两个条件效果共用出牌时的姿态。
@@ -375,6 +406,36 @@ public:
             const Card* card = content::findCard(id);
             return card && card->retain;
         });
+        for (std::size_t i = pile_.getHand().size(); i > 0; --i) {
+            const std::size_t index = i - 1;
+            const Card* card = content::findCard(pile_.getHand()[index]);
+            if (card && card->ethereal) pile_.exhaustFromHand(index);
+        }
+
+        // 神格默认在玩家回合结束时退出；退出姿态本身不再额外给能量。
+        if (stance_ == StanceKind::Divinity) {
+            stance_ = StanceKind::None;
+        }
+
+        // Vault/额外回合：本次结束回合只清理手牌并立即开始新的玩家回合，
+        // 不让敌人插入行动。
+        if (extraTurnRequested_) {
+            extraTurnRequested_ = false;
+            ++turn_.round;
+            turn_.energy = 3;
+            turn_.phase = BattlePhase::PlayerTurn;
+            for (std::size_t i = 0; i < relicCounters_.size(); ++i) {
+                const auto* relic = content::findRelic(relicIds_[i]);
+                if (relic && relic->resetCounterAtPlayerTurnStart) {
+                    relicCounters_[i] = 0;
+                }
+            }
+            pile_.draw(5, 10);
+            triggerPlayerTurnStartPowers();
+            publishState();
+            resolving_ = false;
+            return true;
+        }
 
         turn_.phase = BattlePhase::EnemyTurn;
         publishState();
@@ -447,7 +508,19 @@ public:
             ++turn_.round;
             turn_.phase = BattlePhase::PlayerTurn;
             turn_.energy = 3;
+            for (std::size_t i = 0; i < relicCounters_.size(); ++i) {
+                const auto* relic = content::findRelic(relicIds_[i]);
+                if (relic && relic->resetCounterAtPlayerTurnStart) {
+                    relicCounters_[i] = 0;
+                }
+            }
             pile_.draw(5, 10);
+            if (pendingDeath_) {
+                player_.health = 0;
+                updateResult();
+            } else {
+                triggerPlayerTurnStartPowers();
+            }
         }
         publishState();
         resolving_ = false;
@@ -602,6 +675,10 @@ private:
                 continue;
             }
 
+            if (relic->requireZeroBlock && player_.block != 0) {
+                continue;
+            }
+
             ++relicCounters_[i];
 
             if (relicCounters_[i] < relic->everyN) {
@@ -648,6 +725,21 @@ private:
                                 playerDefinition_.maxHealth),
                             static_cast<long long>(
                                 player_.health) + effect.amount));
+                    break;
+
+                case content::RelicEffectKind::DamageAll:
+                    for (auto& enemy : enemies_) {
+                        if (enemy.health <= 0) continue;
+                        dealDamage(
+                            enemy,
+                            computeDamage(
+                                player_, enemy, effect.amount,
+                                true, false));
+                    }
+                    break;
+
+                case content::RelicEffectKind::EnterStance:
+                    enterStance(effect.stance);
                     break;
                 }
             }
@@ -779,6 +871,10 @@ private:
 
         case EffectCondition::InStanceCalm:
             return startedCalm;
+        case EffectCondition::InStanceWrath:
+            return stance_ == StanceKind::Wrath;
+        case EffectCondition::NotInStanceWrath:
+            return stance_ != StanceKind::Wrath;
 
         case EffectCondition::TargetIntentAttack:
             return target >= 0 &&
@@ -813,6 +909,10 @@ private:
         if (sourceIsPlayer &&
             stance_ == StanceKind::Wrath) {
             amount *= 2;
+        }
+        if (sourceIsPlayer &&
+            stance_ == StanceKind::Divinity) {
+            amount *= 3;
         }
 
         if (targetIsPlayer &&
@@ -884,6 +984,9 @@ private:
     {
         exitStance();
         stance_ = stance;
+        if (stance == StanceKind::Divinity) {
+            turn_.energy = cappedAdd(turn_.energy, 3);
+        }
     }
 
     std::vector<int> chooseTargets(
@@ -953,6 +1056,37 @@ private:
         case EffectKind::ExitStance:
             exitStance();
             return;
+        case EffectKind::GainMantra:
+            gainMantra(effect.amount);
+            return;
+        case EffectKind::QueueDeath:
+            pendingDeath_ = true;
+            return;
+        case EffectKind::ExtraTurn:
+            extraTurnRequested_ = true;
+            return;
+        case EffectKind::AddPower:
+            powers_.push_back(card.id);
+            return;
+        case EffectKind::DamageThenBlockEqual: {
+            const auto targets = chooseTargets(effectTarget(card, effect), selected);
+            for (int index : targets) {
+                auto& enemy = enemies_[index];
+                const int before = enemy.health;
+                dealDamage(enemy, computeDamage(
+                    player_, enemy, effect.amount, true, false));
+                player_.block = cappedAdd(player_.block,
+                    (std::max)(0, before - enemy.health));
+            }
+            return;
+        }
+        case EffectKind::DamageWithMantra: {
+            EffectSpec damage = effect;
+            damage.kind = EffectKind::Damage;
+            damage.amount = cappedAdd(effect.amount, mantra_);
+            applyEffect(card, damage, selected);
+            return;
+        }
 
         default:
             break;
@@ -1000,6 +1134,17 @@ private:
                         effect.amount,
                         true,
                         false));
+            }
+        }
+    }
+
+    void triggerPlayerTurnStartPowers()
+    {
+        for (const auto& powerId : powers_) {
+            if (powerId == "dragon_form") {
+                applyStatus(player_, StatusKind::Strength, 1);
+            } else if (powerId == "devotion") {
+                gainMantra(2);
             }
         }
     }
@@ -1059,11 +1204,16 @@ private:
 
     std::vector<std::string> relicIds_;
     std::vector<int> relicCounters_;
+    int mantra_ = 0;
+    int totalMantraGained_ = 0;
+    bool pendingDeath_ = false;
+    std::vector<std::string> powers_;
 
     std::mt19937 random_{};
 
     BattleObserver* observer_ = nullptr;
     bool resolving_ = false;
+    bool extraTurnRequested_ = false;
 };
 
 } // namespace battle

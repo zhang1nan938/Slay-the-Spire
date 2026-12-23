@@ -21,6 +21,7 @@ public:
         exhaustPile_.clear();
         random_.seed(seed);
         std::shuffle(drawPile_.begin(), drawPile_.end(), random_);
+        handCostDelta_.clear();
     }
 
     bool drawOne(CardId& result)
@@ -37,6 +38,7 @@ public:
         result = drawPile_.back();
         drawPile_.pop_back();
         hand_.push_back(result);
+        handCostDelta_.push_back(0);
         return true;
     }
 
@@ -53,7 +55,10 @@ public:
     // 生成牌：满手时进入弃牌堆，不改变永久牌组。
     void addCardToHand(const CardId& id)
     {
-        if (hand_.size() < 10) hand_.push_back(id);
+        if (hand_.size() < 10) {
+            hand_.push_back(id);
+            handCostDelta_.push_back(0);
+        }
         else discardPile_.push_back(id);
     }
 
@@ -61,6 +66,7 @@ public:
     {
         if (index >= hand_.size()) return false;
         hand_.erase(hand_.begin() + index);
+        handCostDelta_.erase(handCostDelta_.begin() + index);
         return true;
     }
 
@@ -71,9 +77,29 @@ public:
         return removeFromHand(index);
     }
 
+    bool exhaustFromHand(std::size_t index)
+    {
+        if (index >= hand_.size()) return false;
+        const auto id = hand_[index];
+        exhaustPile_.push_back(id);
+        return removeFromHand(index);
+    }
+
     bool moveFromHandToDiscard(std::size_t index)
     {
         return discardFromHand(index);
+    }
+
+    int getHandCostDelta(std::size_t index) const
+    {
+        return index < handCostDelta_.size() ? handCostDelta_[index] : 0;
+    }
+
+    void reduceHandCost(std::size_t index, int amount = 1)
+    {
+        if (index < handCostDelta_.size()) {
+            handCostDelta_[index] -= (std::max)(0, amount);
+        }
     }
 
     // 出牌正在结算时暂时不在任何牌堆；结算完才放入这里。
@@ -101,6 +127,7 @@ private:
     std::vector<CardId> hand_;
     std::vector<CardId> discardPile_;
     std::vector<CardId> exhaustPile_;
+    std::vector<int> handCostDelta_;
     std::mt19937 random_{};
 };
 

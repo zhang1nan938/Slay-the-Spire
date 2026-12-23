@@ -274,8 +274,300 @@ battle::Card makePrayer()
 
     return card;
 }
+battle::Card makeClearMind()
+{
+    battle::Card card;
+    card.id = "clear_mind";
+    card.name = "化智为空";
+    card.cost = 1;
+    card.type = battle::CardType::Skill;
+    card.rarity = battle::CardRarity::Uncommon;
+
+    card.effects.push_back(
+        makeEffect(battle::EffectKind::Draw, 2));
+    card.effects.push_back(
+        makeEffect(battle::EffectKind::ExitStance));
+
+    auto upgradedDraw = makeEffect(battle::EffectKind::Draw, 3);
+    card.upgradedEffects.push_back(upgradedDraw);
+    card.upgradedEffects.push_back(
+        makeEffect(battle::EffectKind::ExitStance));
+
+    return card;
+}
+
+battle::Card makeIndignation()
+{
+    battle::Card card;
+    card.id = "indignation";
+    card.name = "义愤填膺";
+    card.cost = 1;
+    card.type = battle::CardType::Skill;
+    card.rarity = battle::CardRarity::Uncommon;
+    card.target = battle::CardTarget::AllEnemies;
+
+    auto vulnerable = makeEffect(battle::EffectKind::ApplyStatus);
+    vulnerable.status = battle::StatusKind::Vulnerable;
+    vulnerable.statusStacks = 3;
+    vulnerable.condition = battle::EffectCondition::InStanceWrath;
+    vulnerable.target = battle::CardTarget::AllEnemies;
+    card.effects.push_back(vulnerable);
+
+    auto enterWrath = makeEffect(battle::EffectKind::EnterStance);
+    enterWrath.stance = battle::StanceKind::Wrath;
+    enterWrath.condition = battle::EffectCondition::NotInStanceWrath;
+    card.effects.push_back(enterWrath);
+
+    auto upgradedVulnerable = vulnerable;
+    upgradedVulnerable.statusStacks = 5;
+
+    card.upgradedEffects.push_back(upgradedVulnerable);
+    card.upgradedEffects.push_back(enterWrath);
+
+    return card;
+}
+
+battle::Card makeWorship()
+{
+    battle::Card card;
+    card.id = "worship";
+    card.name = "敬拜";
+    card.cost = 1;
+    card.type = battle::CardType::Skill;
+    card.rarity = battle::CardRarity::Uncommon;
+
+    card.effects.push_back(
+        makeEffect(battle::EffectKind::GainMantra, 5));
+
+    card.upgradedRetain = true;
+
+    return card;
+}
+
+battle::Card makeRoundhouseKick()
+{
+    battle::Card card;
+    card.id = "roundhouse_kick";
+    card.name = "回环踢";
+    card.cost = 2;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::SingleEnemy;
+    card.rarity = battle::CardRarity::Uncommon;
+
+    card.effects.push_back(
+        makeEffect(battle::EffectKind::Damage, 15));
+    card.effects.push_back(
+        makeEffect(battle::EffectKind::Draw, 2));
+
+    card.upgradedEffects.push_back(
+        makeEffect(battle::EffectKind::Damage, 20));
+    card.upgradedEffects.push_back(
+        makeEffect(battle::EffectKind::Draw, 2));
+
+    return card;
+}
+
+battle::Card makeWallop()
+{
+    battle::Card card;
+    card.id = "wallop";
+    card.name = "当头棒喝";
+    card.cost = 2;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::SingleEnemy;
+    card.rarity = battle::CardRarity::Uncommon;
+
+    card.effects.push_back(
+        makeEffect(battle::EffectKind::DamageThenBlockEqual, 9));
+
+    card.upgradedEffects.push_back(
+        makeEffect(battle::EffectKind::DamageThenBlockEqual, 12));
+
+    return card;
+}
+
+battle::Card makeSandsOfTime()
+{
+    battle::Card card;
+    card.id = "sands_of_time";
+    card.name = "时之沙";
+    card.cost = 4;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::SingleEnemy;
+    card.rarity = battle::CardRarity::Rare;
+    card.retain = true;
+
+    card.effects.push_back(
+        makeEffect(battle::EffectKind::Damage, 20));
+
+    card.upgradedEffects.push_back(
+        makeEffect(battle::EffectKind::Damage, 26));
+
+    return card;
+}
+
+battle::Card makeBlasphemy()
+{
+    battle::Card card;
+    card.id = "blasphemy";
+    card.name = "渎神";
+    card.cost = 1;
+    card.type = battle::CardType::Skill;
+    card.rarity = battle::CardRarity::Rare;
+    card.exhaust = true;
+
+    auto enterDivinity = makeEffect(
+        battle::EffectKind::EnterStance);
+    enterDivinity.stance = battle::StanceKind::Divinity;
+
+    card.effects.push_back(enterDivinity);
+    card.effects.push_back(
+        makeEffect(battle::EffectKind::QueueDeath));
+
+    card.upgradedRetain = true;
+
+    return card;
+}
+
+battle::Card makeRagnarok()
+{
+    battle::Card card;
+    card.id = "ragnarok";
+    card.name = "诸神之黄昏";
+    card.cost = 3;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::RandomEnemy;
+    card.rarity = battle::CardRarity::Rare;
+
+    auto hit = makeEffect(
+        battle::EffectKind::Damage, 5);
+    hit.repeat = battle::RepeatMode::Times;
+    hit.times = 5;
+    card.effects.push_back(hit);
+
+    auto upgradedHit = hit;
+    upgradedHit.amount = 6;
+    upgradedHit.times = 6;
+    card.upgradedEffects.push_back(upgradedHit);
+
+    return card;
+}
+
+battle::Card makeScrawl()
+{
+    battle::Card card;
+    card.id = "scrawl";
+    card.name = "潦草急就";
+    card.cost = 1;
+    card.type = battle::CardType::Skill;
+    card.rarity = battle::CardRarity::Rare;
+    card.exhaust = true;
+
+    card.effects.push_back(
+        makeEffect(battle::EffectKind::Draw, 10));
+
+    card.upgradedCost = 0;
+
+    return card;
+}
+
+battle::Card makeVault()
+{
+    battle::Card card;
+    card.id = "vault";
+    card.name = "腾跃";
+    card.cost = 3;
+    card.type = battle::CardType::Skill;
+    card.rarity = battle::CardRarity::Rare;
+    card.exhaust = true;
+
+    card.effects.push_back(
+        makeEffect(battle::EffectKind::ExtraTurn));
+
+    card.upgradedCost = 2;
+
+    return card;
+}
+
+battle::Card makeDragonForm()
+{
+    battle::Card card;
+    card.id = "dragon_form";
+    card.name = "真龙形态";
+    card.cost = 3;
+    card.type = battle::CardType::Power;
+    card.rarity = battle::CardRarity::Rare;
+    card.ethereal = true;
+
+    card.effects.push_back(
+        makeEffect(battle::EffectKind::AddPower));
+
+    card.upgradedEthereal = true;
+
+    return card;
+}
+
+battle::Card makeDevotion()
+{
+    battle::Card card;
+    card.id = "devotion";
+    card.name = "虔信";
+    card.cost = 1;
+    card.type = battle::CardType::Power;
+    card.rarity = battle::CardRarity::Rare;
+
+    card.effects.push_back(
+        makeEffect(battle::EffectKind::AddPower));
+
+    auto upgraded = makeEffect(
+        battle::EffectKind::AddPower);
+    upgraded.amount = 3;
+    card.upgradedEffects.push_back(upgraded);
+
+    return card;
+}
+
+battle::Card makeBrilliance()
+{
+    battle::Card card;
+    card.id = "brilliance";
+    card.name = "光辉";
+    card.cost = 1;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::SingleEnemy;
+    card.rarity = battle::CardRarity::Rare;
+
+    card.effects.push_back(
+        makeEffect(battle::EffectKind::DamageWithMantra, 12));
+
+    card.upgradedEffects.push_back(
+        makeEffect(battle::EffectKind::DamageWithMantra, 16));
+
+    return card;
+}
+
+battle::Card makeLessonLearned()
+{
+    battle::Card card;
+    card.id = "lesson_learned";
+    card.name = "勤学精进";
+    card.cost = 2;
+    card.type = battle::CardType::Attack;
+    card.target = battle::CardTarget::SingleEnemy;
+    card.rarity = battle::CardRarity::Rare;
+    card.exhaust = true;
+
+    card.effects.push_back(
+        makeEffect(battle::EffectKind::Damage, 10));
+
+    card.upgradedEffects.push_back(
+        makeEffect(battle::EffectKind::Damage, 15));
+
+    return card;
+}
 
 } // namespace
+
 const std::vector<battle::Card>& getAllCards()
 {
     static const std::vector<battle::Card> cards = {

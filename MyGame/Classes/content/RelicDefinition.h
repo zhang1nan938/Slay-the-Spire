@@ -20,7 +20,9 @@ enum class RelicEffectKind {
     GainBlock,
     Draw,
     ApplyStatus,
-    Heal
+    Heal,
+    DamageAll,
+    EnterStance
 };
 
 struct RelicEffect {
@@ -30,6 +32,7 @@ struct RelicEffect {
     int amount = 0;
 
     battle::StatusKind status = battle::StatusKind::Strength;
+    battle::StanceKind stance = battle::StanceKind::None;
 };
 
 // 条件和计数属于整件遗物，一次触发可以执行多个效果。
@@ -46,6 +49,9 @@ struct RelicDefinition {
 
     int everyN = 1;
     bool requireEmptyHand = false;
+    bool requireZeroBlock = false;
+    bool resetCounterAtPlayerTurnStart = false;
+    std::string requiredCharacterId;
 };
 
 inline RelicDefinition getMilkEggDefinition()
@@ -65,11 +71,65 @@ inline RelicDefinition getMilkEggDefinition()
     return relic;
 }
 
+inline RelicDefinition getMilkLocketDefinition()
+{
+    RelicDefinition relic;
+    relic.id = "milk_locket";
+    relic.name = "奶龙吊坠";
+    relic.description = "战斗开始时进入平静；仅奶龙可以装备。";
+    relic.trigger = RelicTrigger::BattleStart;
+    relic.requiredCharacterId = "milk_dragon";
+
+    RelicEffect effect;
+    effect.kind = RelicEffectKind::EnterStance;
+    effect.stance = battle::StanceKind::Calm;
+    relic.effects.push_back(effect);
+    return relic;
+}
+
+inline RelicDefinition getLetterOpenerDefinition()
+{
+    RelicDefinition relic;
+    relic.id = "letter_opener";
+    relic.name = "信封刀";
+    relic.description = "本回合打出第 3 张技能牌时，对所有敌人造成 6 点伤害。";
+    relic.trigger = RelicTrigger::CardPlayed;
+    relic.filterCardType = true;
+    relic.requiredCardType = battle::CardType::Skill;
+    relic.everyN = 3;
+    relic.resetCounterAtPlayerTurnStart = true;
+
+    RelicEffect effect;
+    effect.kind = RelicEffectKind::DamageAll;
+    effect.amount = 6;
+    relic.effects.push_back(effect);
+    return relic;
+}
+
+inline RelicDefinition getOrichalcumDefinition()
+{
+    RelicDefinition relic;
+    relic.id = "orichalcum";
+    relic.name = "奥利哈刚";
+    relic.description = "玩家回合结束时若没有防御，获得 6 点防御。";
+    relic.trigger = RelicTrigger::PlayerTurnEnd;
+    relic.requireZeroBlock = true;
+
+    RelicEffect effect;
+    effect.kind = RelicEffectKind::GainBlock;
+    effect.amount = 6;
+    relic.effects.push_back(effect);
+    return relic;
+}
+
 inline const std::vector<RelicDefinition>& getAllRelics()
 {
     static const std::vector<RelicDefinition> definitions = [] {
         std::vector<RelicDefinition> result;
         result.push_back(getMilkEggDefinition());
+        result.push_back(getMilkLocketDefinition());
+        result.push_back(getLetterOpenerDefinition());
+        result.push_back(getOrichalcumDefinition());
 
         // 测试样例，不是 B 的正式遗物设计。
         RelicDefinition attackRelic;

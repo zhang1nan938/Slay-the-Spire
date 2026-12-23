@@ -29,7 +29,8 @@ enum class CardRarity {
 enum class StanceKind {
     None,
     Calm,
-    Wrath
+    Wrath,
+    Divinity
 };
 
 enum class StatusKind {
@@ -48,14 +49,22 @@ enum class EffectKind {
     GainEnergy,
     ApplyStatus,
     EnterStance,
-    ExitStance
+    ExitStance,
+    GainMantra,
+    DamageThenBlockEqual,
+    DamageWithMantra,
+    ExtraTurn,
+    QueueDeath,
+    AddPower
 };
 
 enum class EffectCondition {
     None,
     TargetIntentAttack,
     TargetIntentNotAttack,
-    InStanceCalm
+    InStanceCalm,
+    InStanceWrath,
+    NotInStanceWrath
 };
 
 enum class RepeatMode {
@@ -100,6 +109,8 @@ struct Card {
 
     bool retain = false;
     bool exhaust = false;
+    bool ethereal = false;
+    bool upgradedEthereal = false;
 
     // 非空时，只执行 effects，不再额外执行 damage/block。
     std::vector<EffectSpec> effects;
