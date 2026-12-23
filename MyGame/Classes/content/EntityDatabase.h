@@ -49,4 +49,152 @@ inline battle::EntityDefinition getTestEnemyDefinition()
     return enemy;
 }
 
+// 普通小怪（名字、id 暂为占位，确认后再改）：
+// 45 点生命，三回合循环：
+//   第 1 回合：攻击 7。
+//   第 2 回合：攻击 2 点 4 次。
+//   第 3 回合：不攻击，获得 2 点力量，并获得 11 点格挡。
+// 力量和格挡都由现有 EnemyAction 直接支持，不需要 A 改引擎。
+inline battle::EntityDefinition getBruteDefinition()
+{
+    using namespace battle;
+
+    EntityDefinition enemy;
+    enemy.id = "brute";
+    enemy.name = "普通小怪";
+    enemy.maxHealth = 45;
+
+    EnemyAction heavyAttack;
+    heavyAttack.kind = EnemyActionKind::Attack;
+    heavyAttack.amount = 7;
+    heavyAttack.hits = 1;
+
+    EnemyAction flurry;
+    flurry.kind = EnemyActionKind::Attack;
+    flurry.amount = 2;
+    flurry.hits = 4;
+
+    // targetPlayer = false：把力量施加给自己。
+    EnemyAction strengthen;
+    strengthen.kind = EnemyActionKind::ApplyStatus;
+    strengthen.status = StatusKind::Strength;
+    strengthen.amount = 2;
+    strengthen.targetPlayer = false;
+
+    EnemyAction guard;
+    guard.kind = EnemyActionKind::Block;
+    guard.amount = 11;
+
+    EnemyIntentSpec first;
+    first.name = "重击";
+    first.description = "攻击 7 点。";
+    first.actions = {heavyAttack};
+
+    EnemyIntentSpec second;
+    second.name = "连打";
+    second.description = "攻击 2 点 4 次。";
+    second.actions = {flurry};
+
+    EnemyIntentSpec third;
+    third.name = "蓄力";
+    third.description = "获得 2 点力量，并获得 11 点格挡。";
+    third.actions = {strengthen, guard};
+
+    enemy.pattern = {first, second, third};
+
+    return enemy;
+}
+
+// 大史莱姆（基础形态）：
+// 60 点生命，两回合循环：
+//   第 1 回合：攻击 6。
+//   第 2 回合：攻击 3 点 3 次，然后获得 2 点力量。
+// 特殊机制“分裂”尚未接入：生命降到一半（默认按 50%，即 <= 30）以下时，
+// 意图要立刻改为“分裂”，下个敌方回合分裂成两只小史莱姆。
+// 现有引擎的 phaseTwo 只能换意图循环，不能增加/替换敌人，
+// 等 A 支持分裂动作后再补 phaseTwoHealthPercent 和 phaseTwoPattern。
+inline battle::EntityDefinition getBigSlimeDefinition()
+{
+    using namespace battle;
+
+    EntityDefinition enemy;
+    enemy.id = "big_slime";
+    enemy.name = "大史莱姆";
+    enemy.maxHealth = 60;
+
+    EnemyAction slam;
+    slam.kind = EnemyActionKind::Attack;
+    slam.amount = 6;
+    slam.hits = 1;
+
+    EnemyAction multiSlam;
+    multiSlam.kind = EnemyActionKind::Attack;
+    multiSlam.amount = 3;
+    multiSlam.hits = 3;
+
+    EnemyAction strengthen;
+    strengthen.kind = EnemyActionKind::ApplyStatus;
+    strengthen.status = StatusKind::Strength;
+    strengthen.amount = 2;
+    strengthen.targetPlayer = false;
+
+    EnemyIntentSpec first;
+    first.name = "黏液拍击";
+    first.description = "攻击 6 点。";
+    first.actions = {slam};
+
+    EnemyIntentSpec second;
+    second.name = "黏液连击";
+    second.description = "攻击 3 点 3 次，然后获得 2 点力量。";
+    second.actions = {multiSlam, strengthen};
+
+    enemy.pattern = {first, second};
+
+    // TODO(等 A 实现分裂动作)：phaseTwoHealthPercent = 50;
+    // phaseTwoPattern = {“分裂”意图}。
+
+    return enemy;
+}
+
+// 小史莱姆：大史莱姆分裂后的形态。
+// 两回合循环：
+//   第 1 回合：攻击 5（基础值，受继承的力量加成）。
+//   第 2 回合：攻击 2 点 3 次（基础值，受继承的力量加成）。
+// 小史莱姆自己不会再获得力量。
+// maxHealth 只是定义上的默认值；实际分裂时引擎应把生命设为
+// 大史莱姆分裂时的当前生命，并继承大史莱姆的力量和玩家施加的负面状态。
+inline battle::EntityDefinition getSmallSlimeDefinition()
+{
+    using namespace battle;
+
+    EntityDefinition enemy;
+    enemy.id = "small_slime";
+    enemy.name = "小史莱姆";
+    enemy.maxHealth = 30;
+
+    EnemyAction poke;
+    poke.kind = EnemyActionKind::Attack;
+    poke.amount = 5;
+    poke.hits = 1;
+
+    EnemyAction multiPoke;
+    multiPoke.kind = EnemyActionKind::Attack;
+    multiPoke.amount = 2;
+    multiPoke.hits = 3;
+
+    EnemyIntentSpec first;
+    first.name = "黏液冲击";
+    first.description = "攻击 5 点。";
+    first.actions = {poke};
+
+    EnemyIntentSpec second;
+    second.name = "黏液连打";
+    second.description = "攻击 2 点 3 次。";
+    second.actions = {multiPoke};
+
+    enemy.pattern = {first, second};
+
+    return enemy;
+}
+
 } // namespace content
