@@ -17,9 +17,24 @@ void dealDamage(Combatant& target, int damage)
 
 bool isValidCard(const Card& card)
 {
-    return !card.id.empty() && !card.name.empty()
-        && card.cost >= 0 && card.damage >= 0 && card.block >= 0
-        && (card.damage > 0 || card.block > 0);
+    if (card.id.empty() || card.name.empty()
+        || card.cost < 0 || card.damage < 0 || card.block < 0) {
+        return false;
+    }
+
+    if (card.effects.empty()) {
+        return card.damage > 0 || card.block > 0;
+    }
+
+    for (const auto& effect : card.effects) {
+        if (effect.amount < 0
+            || effect.times < 1
+            || effect.statusStacks < 0) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 PlayCardResult playCard(const Card& card, Combatant& player,
