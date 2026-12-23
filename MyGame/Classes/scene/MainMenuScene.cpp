@@ -4,6 +4,7 @@
 #include <string>
 
 #include "scene/SceneRouter.h"
+#include "app/SettingsLayer.h"
 #include "ui/Art.h"
 #include "ui/Theme.h"
 #include "ui/Toast.h"
@@ -111,14 +112,14 @@ void MainMenuScene::buildMenuPanel() {
 
     const MenuItem items[6] = {
         {"开始游戏", UiButton::Style::Primary, []() { SceneRouter::get().gotoCharacterSelect(); }},
-        {"联机对战", UiButton::Style::Ghost, []() {
-             Toast::show(Director::getInstance()->getRunningScene(), "联机房间由 D 负责，尚未接入");
+        {"联机合作", UiButton::Style::Ghost, []() {
+             SceneRouter::get().gotoRoom();
          }},
         {"牌组", UiButton::Style::Ghost, []() {
              Toast::show(Director::getInstance()->getRunningScene(), "牌组查看将在 W3 接入");
          }},
         {"设置", UiButton::Style::Ghost, []() {
-             Toast::show(Director::getInstance()->getRunningScene(), "设置面板由 D 负责，尚未接入");
+             SettingsLayer::open();
          }},
         {"制作人员", UiButton::Style::Ghost, []() {
              Toast::show(Director::getInstance()->getRunningScene(),
@@ -135,6 +136,7 @@ void MainMenuScene::buildMenuPanel() {
                                             Size(kButtonWidth, kButtonHeight),
                                             items[i].style,
                                             items[i].onClick);
+        button->setName("menu." + std::to_string(i));
         button->setPosition(P(kPanelCenterX, firstY - step * i));
         button->setScale(0.0f);
         addChild(button, 10);
@@ -158,7 +160,7 @@ void MainMenuScene::buildFooter() {
     engine->setPosition(P(24.0f, 22.0f));
     addChild(engine, 10);
 
-    Label* version = Theme::label("v0.2 · 主菜单与地图美术接入", 12.0f, Theme::TEXT_FAINT);
+    Label* version = Theme::label("v0.3 · 双人远征", 12.0f, Theme::TEXT_FAINT);
     version->setAnchorPoint(Vec2(1.0f, 0.5f));
     version->setPosition(P(1256.0f, 22.0f));
     addChild(version, 10);

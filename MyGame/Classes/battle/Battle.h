@@ -18,6 +18,10 @@
 #include <string>
 #include <vector>
 
+namespace net {
+class CoopBattle;
+}
+
 namespace battle {
 
 enum class BattleResult {
@@ -465,6 +469,8 @@ public:
     }
 
 private:
+    friend class net::CoopBattle;
+
     static bool validEnemyDefinition(const EntityDefinition& def)
     {
         if (def.id.empty() || def.maxHealth <= 0 ||
