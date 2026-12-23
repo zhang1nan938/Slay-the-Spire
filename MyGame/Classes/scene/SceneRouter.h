@@ -4,8 +4,9 @@
 
 #include "cocos2d.h"
 
-/**
+/*
  * 场景路由器：所有跳转集中在这里，场景之间不互相 include。
+ * 主菜单、地图与联机房间共用同一个切换入口。
  */
 class SceneRouter {
 public:
@@ -15,9 +16,7 @@ public:
     void gotoMap();
     void gotoCharacterSelect();
     void gotoBattle(const std::string& characterId);
-
-    /// BaseScene::onEnter 调用，解除防重入标记
-    void notifySceneEntered();
+    void gotoRoom();
 
     const std::string& currentCharacterId() const { return _characterId; }
 

@@ -6,6 +6,7 @@
 
 #include "scene/MapNodeView.h"
 #include "scene/SceneRouter.h"
+#include "app/SettingsLayer.h"
 #include "ui/Art.h"
 #include "ui/Theme.h"
 #include "ui/Toast.h"
@@ -171,7 +172,7 @@ void MapScene::buildTopBar() {
     addChild(_progress, 10);
 
     UiButton* settings = UiButton::create("设置", Size(104.0f, 38.0f), UiButton::Style::Ghost, []() {
-        Toast::show(Director::getInstance()->getRunningScene(), "设置面板由 D 负责，尚未接入");
+        SettingsLayer::open();
     });
     settings->setPosition(P(1206.0f, top - 28.0f));
     addChild(settings, 10);

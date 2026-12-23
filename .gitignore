@@ -103,3 +103,17 @@ Win32/
 *.dll
 *.log
 *.tmp
+# Local SDK extraction, CMake user presets and packaging
+.cocos2d-stage-*/
+CMakeUserPresets.json
+CTestTestfile.cmake
+DartConfiguration.tcl
+Testing/
+package-*/
+MyGame-Win32.zip
+*.user
+*.suo
+*.opendb
+*.VC.db
+Thumbs.db
+.DS_Store

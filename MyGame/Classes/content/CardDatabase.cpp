@@ -584,7 +584,21 @@ const std::vector<battle::Card>& getAllCards()
         makeMeditate(),
         makeProstration(),
         makeCrescendo(),
-        makePrayer()
+        makePrayer(),
+        makeClearMind(),
+        makeIndignation(),
+        makeWorship(),
+        makeRoundhouseKick(),
+        makeWallop(),
+        makeSandsOfTime(),
+        makeBlasphemy(),
+        makeRagnarok(),
+        makeScrawl(),
+        makeVault(),
+        makeDragonForm(),
+        makeDevotion(),
+        makeBrilliance(),
+        makeLessonLearned()
     };
 
     return cards;
