@@ -177,6 +177,7 @@ list(APPEND GAME_HEADER
      Classes/scene/MapScene.h
      Classes/scene/CharacterSelectScene.h
      Classes/scene/BattleScene.h
+     Classes/scene/RunProgress.h
      )
 # ---- D: 双人合作、房间和设置 ----
 list(APPEND GAME_SOURCE ${LAN_SOURCES} Classes/scene/RoomScene.cpp Classes/app/SettingsLayer.cpp)

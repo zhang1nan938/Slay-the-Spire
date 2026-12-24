@@ -1,4 +1,4 @@
-﻿#include "ui/CardView.h"
+#include "ui/CardView.h"
 
 #include <algorithm>
 
@@ -57,6 +57,18 @@ bool CardView::init(const battle::Card& card, int handIndex,
         _face = face;
     }
 
+    // 时之沙等减费牌的当前费用覆盖
+    _costOverlay = DrawNode::create();
+    _costOverlay->drawSolidCircle(Vec2::ZERO, 16.0f, 0.0f, 28, Color4F(0.05f, 0.04f, 0.03f, 1.0f));
+    _costOverlay->drawCircle(Vec2::ZERO, 15.0f, 0.0f, 28, false, Color4F(0.87f, 0.68f, 0.36f, 1.0f));
+    _costOverlay->setPosition(Vec2(-59.0f, 126.0f));
+    _costOverlay->setVisible(false);
+    addChild(_costOverlay, 5);
+    _costLabel = Theme::label("", 19.0f, Theme::GOLD_LIGHT);
+    _costLabel->setPosition(Vec2(-59.0f, 126.0f));
+    _costLabel->setVisible(false);
+    addChild(_costLabel, 6);
+
     auto touchListener = EventListenerTouchOneByOne::create();
     touchListener->setSwallowTouches(true);
     touchListener->onTouchBegan = [this](Touch* touch, Event*) {
@@ -89,6 +101,20 @@ void CardView::setPlayable(bool playable) {
     if (_playable == playable) return;
     _playable = playable;
     redraw();
+}
+
+void CardView::setActualCost(int cost) {
+    _actualCost = cost;
+    const bool show = cost >= 0 && cost != _card.cost;
+    if (_costOverlay != nullptr) _costOverlay->setVisible(show);
+    if (_costLabel != nullptr) {
+        _costLabel->setVisible(show);
+        if (show) {
+            _costLabel->setString(std::to_string(cost));
+            _costLabel->setColor(cost < _card.cost ? Color3B(160, 240, 170)
+                                                   : Color3B(255, 170, 150));
+        }
+    }
 }
 
 void CardView::setSelected(bool selected) {

@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <functional>
 #include <string>
@@ -21,6 +21,9 @@ public:
     void setStance(battle::StanceKind stance);
     void setRelics(const std::vector<std::string>& relicIds);
     void setPlayerTurn(bool playerTurn);
+    void setMantra(int current, int total);
+    void setPowers(const std::vector<std::string>& powers);
+    void setPendingDeath(bool pending);
 
 private:
     bool init(const std::function<void()>& onEndTurn,
@@ -36,6 +39,9 @@ private:
     cocos2d::Label* _stanceLabel = nullptr;
     cocos2d::Node* _relicBar = nullptr;
     cocos2d::Label* _relicLabel = nullptr;
+    cocos2d::Label* _mantraLabel = nullptr;
+    cocos2d::Label* _powersLabel = nullptr;
+    cocos2d::Label* _deathLabel = nullptr;
     UiButton* _endTurnButton = nullptr;
 
     int _energy = 0;

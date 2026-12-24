@@ -15,6 +15,7 @@ public:
 
     void setPlayable(bool playable);
     void setSelected(bool selected);
+    void setActualCost(int cost);
     void setHandIndex(int index) { _handIndex = index; }
     void setBasePosition(const cocos2d::Vec2& position);
     int handIndex() const { return _handIndex; }
@@ -39,5 +40,8 @@ private:
     cocos2d::Vec2 _basePosition;
     cocos2d::DrawNode* _bg = nullptr;
     cocos2d::Sprite* _face = nullptr;
+    cocos2d::DrawNode* _costOverlay = nullptr;
+    cocos2d::Label* _costLabel = nullptr;
+    int _actualCost = -1;
     std::function<void(int)> _onClick;
 };

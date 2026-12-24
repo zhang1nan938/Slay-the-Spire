@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <string>
 #include <vector>
@@ -28,6 +28,7 @@ private:
     void refresh();
     void rebuildHand();
     void layoutHand();
+    void syncEnemyViews();
     void setEnemyIntents();
 
     void onCardClicked(int handIndex);
@@ -37,6 +38,7 @@ private:
     void resolveEnemyTurn();
     void checkResult();
     void showResult(bool won);
+    void showReward();
     void appendLog(const std::string& text);
 
     EntityViewData makePlayerData() const;
