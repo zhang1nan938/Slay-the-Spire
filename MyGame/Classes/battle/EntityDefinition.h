@@ -10,7 +10,8 @@ namespace battle {
 enum class EnemyActionKind {
     Attack,
     Block,
-    ApplyStatus
+    ApplyStatus,
+    Split
 };
 
 struct EnemyAction {
@@ -25,6 +26,8 @@ struct EnemyAction {
     // 若执行该动作时玩家防御达到阈值，改用 alternativeAmount。
     int playerBlockThreshold = -1;
     int alternativeAmount = 0;
+    int splitCount = 2;
+    std::string spawnEnemyId;
 };
 
 struct EnemyIntentSpec {

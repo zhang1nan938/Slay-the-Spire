@@ -6,7 +6,7 @@
 #include "EntityDefinition.h"
 #include "BattleObserver.h"
 #include "RunState.h"
-
+#include "content/EntityDatabase.h"
 #include "content/CardDatabase.h"
 #include "content/RelicDefinition.h"
 
@@ -267,6 +267,11 @@ public:
         return relicCounters_;
     }
 
+    const std::vector<EntityDefinition>& getEnemyDefinitions() const
+    {
+        return enemyDefinitions_;
+    }
+
     const std::vector<EnemyIntentSpec>& getEnemyIntents() const
     {
         return currentEnemyIntents_;
@@ -452,10 +457,16 @@ public:
     {
         if (turn_.phase != BattlePhase::EnemyTurn || resolving_) return false;
         resolving_ = true;
+        const std::size_t enemyCountAtStart = enemies_.size();
+        std::vector<EnemyAction> pendingSplits(enemyCountAtStart);
+        std::vector<bool> willSplit(enemyCountAtStart, false);
         player_.poison = 0;
-        for (auto& enemy : enemies_) {
-            enemy.poison = 0;
-            enemy.block = 0;
+        for (std::size_t i = 0; i < enemyCountAtStart; ++i) {
+            const auto& actions = currentEnemyIntents_[i].actions;
+            const bool splitting = !actions.empty() &&
+                actions.front().kind == EnemyActionKind::Split;
+            if (!splitting) enemies_[i].poison = 0;
+            enemies_[i].block = 0;
         }
 
         const int oldPlayerWeak = player_.weak;
@@ -466,7 +477,7 @@ public:
             oldVulnerable.push_back(enemy.vulnerable);
         }
 
-        for (std::size_t i = 0; i < enemies_.size(); ++i) {
+        for (std::size_t i = 0; i < enemyCountAtStart; ++i) {
             auto& enemy = enemies_[i];
             if (enemy.health <= 0) continue;
             const auto intent = currentEnemyIntents_[i];
@@ -491,6 +502,10 @@ public:
                     applyStatus(action.targetPlayer ? player_ : enemy,
                                 action.status, amount);
                     break;
+                case EnemyActionKind::Split:
+                    pendingSplits[i] = action;
+                    willSplit[i] = true;
+                    break;
                 }
                 if (player_.health <= 0) break;
             }
@@ -503,11 +518,15 @@ public:
             if (oldPlayerWeak > 0 && player_.weak > 0) --player_.weak;
             if (oldPlayerVulnerable > 0 && player_.vulnerable > 0)
                 --player_.vulnerable;
-            for (std::size_t i = 0; i < enemies_.size(); ++i) {
+            for (std::size_t i = 0; i < enemyCountAtStart; ++i) {
+                if (willSplit[i]) continue;
                 if (oldWeak[i] > 0 && enemies_[i].weak > 0) --enemies_[i].weak;
                 if (oldVulnerable[i] > 0 && enemies_[i].vulnerable > 0)
                     --enemies_[i].vulnerable;
                 planEnemyIntent(i, true);
+            }
+            for (std::size_t i = 0; i < enemyCountAtStart; ++i) {
+                if (willSplit[i]) splitEnemy(i, pendingSplits[i]);
             }
             ++turn_.round;
             turn_.phase = BattlePhase::PlayerTurn;
@@ -562,6 +581,13 @@ private:
                     case EnemyActionKind::Attack:
                     case EnemyActionKind::Block:
                     case EnemyActionKind::ApplyStatus: break;
+                    case EnemyActionKind::Split:
+                        if (intent.actions.size() != 1 ||
+                            action.splitCount != 2 ||
+                            action.spawnEnemyId != content::getSmallSlimeDefinition().id) {
+                            return false;
+                        }
+                        break;
                     default: return false;
                     }
                     if (action.kind == EnemyActionKind::ApplyStatus) {
@@ -651,7 +677,33 @@ private:
                     1000000,
                     static_cast<long long>(a) + b)));
     }
+    void splitEnemy(std::size_t index, const EnemyAction& action)
+    {
+        if (enemies_[index].health <= 0) {
+            return;
+        }
 
+        Combatant child = enemies_[index];
+        child.block = 0;
+
+        auto definition = content::getSmallSlimeDefinition();
+        definition.maxHealth = child.health;
+
+        enemies_[index] = child;
+        enemyDefinitions_[index] = definition;
+        enemyPatternPositions_[index] = 0;
+        enemyPhaseTwo_[index] = false;
+        planEnemyIntent(index, false);
+
+        for (int n = 1; n < action.splitCount; ++n) {
+            enemies_.push_back(child);
+            enemyDefinitions_.push_back(definition);
+            enemyPatternPositions_.push_back(0);
+            enemyPhaseTwo_.push_back(false);
+            currentEnemyIntents_.emplace_back();
+            planEnemyIntent(enemies_.size() - 1, false);
+        }
+    }
     // 三个时机共用的遗物触发入口。
     void triggerRelics(
         content::RelicTrigger trigger,

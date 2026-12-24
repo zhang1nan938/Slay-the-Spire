@@ -154,6 +154,18 @@ inline battle::EntityDefinition getBigSlimeDefinition()
     // phaseTwoPattern = {“分裂”意图}。
 
     return enemy;
+        battle::EnemyAction split;
+    split.kind = battle::EnemyActionKind::Split;
+    split.splitCount = 2;
+    split.spawnEnemyId = "small_slime";
+
+    battle::EnemyIntentSpec splitIntent;
+    splitIntent.name = "分裂";
+    splitIntent.description = "分裂成两只小史莱姆。";
+    splitIntent.actions = {split};
+
+    enemy.phaseTwoHealthPercent = 50;
+    enemy.phaseTwoPattern = {splitIntent};
 }
 
 // 小史莱姆：大史莱姆分裂后的形态。
