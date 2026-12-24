@@ -17,12 +17,13 @@ public:
     void gotoCharacterSelect();
     void gotoBattle(const std::string& characterId);
     void gotoRoom();
-
+    void notifySceneEntered();
     const std::string& currentCharacterId() const { return _characterId; }
 
     bool isSwitching() const { return _switching; }
 
 private:
+    bool _switching = false;
     SceneRouter() = default;
     void switchTo(cocos2d::Scene* scene);
 
