@@ -111,12 +111,12 @@ void MainMenuScene::buildMenuPanel() {
     };
 
     const MenuItem items[6] = {
-    {"开始游戏", UiButton::Style::Primary, []() {
-        SceneRouter::get().gotoCharacterSelect();
-    }},
-    {"联机对战", UiButton::Style::Ghost, []() {
-        SceneRouter::get().gotoRoom();
-    }},
+   {"开始游戏", UiButton::Style::Primary, []() {
+    SceneRouter::get().gotoCharacterSelect();
+}},
+{"联机对战", UiButton::Style::Ghost, []() {
+    SceneRouter::get().gotoRoom();
+}},
     {"牌组", UiButton::Style::Ghost, []() {
         Toast::show(Director::getInstance()->getRunningScene(),
                     "牌组查看将在 W3 接入");
@@ -132,7 +132,6 @@ void MainMenuScene::buildMenuPanel() {
         Director::getInstance()->end();
     }}
 };
-
     const float firstY = 430.0f;
     const float step = 62.0f;
 
