@@ -1,12 +1,16 @@
-﻿#include "scene/BattleScene.h"
+#include "scene/BattleScene.h"
 
 #include <algorithm>
 #include <cmath>
+#include <ctime>
+#include <random>
 #include <string>
 
 #include "battle/Card.h"
 #include "content/CardDatabase.h"
+#include "content/EntityDatabase.h"
 #include "scene/CharacterPresets.h"
+#include "scene/RunProgress.h"
 #include "scene/SceneRouter.h"
 #include "ui/Art.h"
 #include "ui/BattleFx.h"
@@ -28,6 +32,21 @@ float enemyX(int index, int count) {
     if (count <= 1) return 880.0f;
     if (count == 2) return index == 0 ? 780.0f : 1040.0f;
     return 720.0f + index * 170.0f;
+}
+
+battle::EntityDefinition enemyDefinitionFor(const std::string& id) {
+    if (id == "brute") {
+        battle::EntityDefinition def = content::getBruteDefinition();
+        def.name = "负塔战象";
+        return def;
+    }
+    if (id == "big_slime") return content::getBigSlimeDefinition();
+    if (id == "small_slime") return content::getSmallSlimeDefinition();
+    battle::EntityDefinition fallback;
+    fallback.id = id;
+    fallback.name = id;
+    fallback.maxHealth = 30;
+    return fallback;
 }
 
 }  // namespace
@@ -85,24 +104,30 @@ void BattleScene::buildBackground() {
 bool BattleScene::startModel() {
     const CharacterPreset* preset = findCharacterPreset(_characterId);
     if (preset == nullptr) return false;
+    RunProgress& progress = runProgress();
 
-    _run.characterId = preset->id;
-    _run.maxHealth = preset->maxHealth;
-    _run.playerHealth = preset->maxHealth;
-    _run.deckCardIds = preset->deck;
-    _run.relicIds = preset->relics;
+    if (progress.characterId == preset->id && !progress.deck.empty()) {
+        _run.characterId = preset->id;
+        _run.maxHealth = progress.maxHealth;
+        _run.playerHealth = progress.health;
+        _run.deckCardIds = progress.deck;
+        _run.relicIds = progress.relics;
+        _run.gold = progress.gold;
+    } else {
+        progress.reset(preset->id, preset->maxHealth, preset->deck, preset->relics);
+        _run.characterId = preset->id;
+        _run.maxHealth = preset->maxHealth;
+        _run.playerHealth = preset->maxHealth;
+        _run.deckCardIds = preset->deck;
+        _run.relicIds = preset->relics;
+    }
 
     std::vector<battle::EntityDefinition> enemyDefs;
     for (const auto& enemy : demoEncounter()) {
-        battle::EntityDefinition def;
-        def.id = enemy.id;
-        def.name = enemy.name;
-        def.maxHealth = enemy.maxHealth;
-        enemyDefs.push_back(def);
+        enemyDefs.push_back(enemyDefinitionFor(enemy.id));
     }
 
     if (!_battle.start(_run, enemyDefs, 20261214u)) return false;
-    setEnemyIntents();
     return true;
 }
 
@@ -114,13 +139,7 @@ void BattleScene::buildViews() {
     _playerView->setPosition(P(250.0f, 470.0f));
     addChild(_playerView, 10);
 
-    const auto& encounter = demoEncounter();
-    for (size_t i = 0; i < encounter.size(); ++i) {
-        EntityView* enemy = EntityView::create(encounter[i].portrait, encounter[i].name, 230.0f, false);
-        enemy->setPosition(P(enemyX(static_cast<int>(i), static_cast<int>(encounter.size())), 470.0f));
-        addChild(enemy, 10);
-        _enemyViews.push_back(enemy);
-    }
+    syncEnemyViews();
 
     _handLayer = Node::create();
     addChild(_handLayer, 20);
@@ -190,6 +209,7 @@ void BattleScene::refresh() {
     const battle::CardPile& pile = _battle.getCardPile();
 
     _playerView->setData(makePlayerData());
+    syncEnemyViews();
     for (size_t i = 0; i < _enemyViews.size(); ++i) {
         _enemyViews[i]->setData(makeEnemyData(i));
     }
@@ -200,6 +220,9 @@ void BattleScene::refresh() {
                        static_cast<int>(pile.getDiscardPile().size()));
         _hud->setRound(turn.round);
         _hud->setStance(_battle.getStance());
+        _hud->setMantra(_battle.getMantra(), _battle.getTotalMantraGained());
+        _hud->setPowers(_battle.getPowers());
+        _hud->setPendingDeath(_battle.isPendingDeath());
         _hud->setPlayerTurn(turn.phase == battle::BattlePhase::PlayerTurn && !_resolving);
     }
 
@@ -220,9 +243,12 @@ void BattleScene::rebuildHand() {
         const battle::Card* definition = content::findCard(hand[i]);
         if (definition == nullptr) continue;
 
-        const bool playable = canAct && turn.energy >= definition->cost;
+        const int actualCost = (std::max)(0, definition->cost +
+            _battle.getCardPile().getHandCostDelta(i));
+        const bool playable = canAct && turn.energy >= actualCost;
         CardView* view = CardView::create(*definition, static_cast<int>(i),
                                           [this](int index) { onCardClicked(index); });
+        view->setActualCost(actualCost);
         view->setPlayable(playable);
         _handLayer->addChild(view);
         _handViews.push_back(view);
@@ -260,6 +286,24 @@ void BattleScene::layoutHand() {
     }
 }
 
+void BattleScene::syncEnemyViews() {
+    const auto& defs = _battle.getEnemyDefinitions();
+    if (_enemyViews.size() == defs.size()) return;
+
+    for (EntityView* view : _enemyViews) {
+        if (view != nullptr) view->removeFromParent();
+    }
+    _enemyViews.clear();
+
+    const int count = static_cast<int>(defs.size());
+    for (int i = 0; i < count; ++i) {
+        EntityView* enemy = EntityView::create(enemyPortrait(defs[i].id), defs[i].name, 230.0f, false);
+        enemy->setPosition(P(enemyX(i, count), 470.0f));
+        addChild(enemy, 10);
+        _enemyViews.push_back(enemy);
+    }
+}
+
 EntityViewData BattleScene::makePlayerData() const {
     const battle::Combatant& player = _battle.getPlayer();
     const CharacterPreset* preset = findCharacterPreset(_characterId);
@@ -282,15 +326,16 @@ EntityViewData BattleScene::makePlayerData() const {
 
 EntityViewData BattleScene::makeEnemyData(std::size_t index) const {
     const auto& enemies = _battle.getEnemies();
-    const auto& encounter = demoEncounter();
+    const auto& defs = _battle.getEnemyDefinitions();
+    const auto& intents = _battle.getEnemyIntents();
 
     EntityViewData data;
-    if (index >= enemies.size() || index >= encounter.size()) return data;
+    if (index >= enemies.size() || index >= defs.size()) return data;
 
     const battle::Combatant& enemy = enemies[index];
-    data.name = encounter[index].name;
+    data.name = defs[index].name;
     data.health = enemy.health;
-    data.maxHealth = encounter[index].maxHealth;
+    data.maxHealth = defs[index].maxHealth;
     data.block = enemy.block;
     data.alive = enemy.health > 0;
 
@@ -300,20 +345,29 @@ EntityViewData BattleScene::makeEnemyData(std::size_t index) const {
     if (enemy.poison > 0) data.statuses.push_back({battle::StatusKind::Poison, enemy.poison});
 
     data.intent.valid = enemy.health > 0;
-    data.intent.attacking = enemy.intentAttack;
-    data.intent.damage = enemy.attackDamage;
-    data.intent.text = enemy.intentAttack ? "攻击 " + std::to_string(enemy.attackDamage) : "蓄力";
+    if (index < intents.size()) {
+        const battle::EnemyIntentSpec& intent = intents[index];
+        int total = 0;
+        bool attacking = false;
+        for (const auto& action : intent.actions) {
+            if (action.kind == battle::EnemyActionKind::Attack) {
+                attacking = true;
+                total += action.amount * (std::max)(1, action.hits);
+            }
+        }
+        data.intent.attacking = attacking;
+        data.intent.damage = total;
+        data.intent.text = intent.name.empty() ? (attacking ? "攻击" : "行动") : intent.name;
+        if (attacking && total > 0) data.intent.text += " " + std::to_string(total);
+    } else {
+        data.intent.attacking = enemy.intentAttack;
+        data.intent.damage = enemy.attackDamage;
+        data.intent.text = enemy.intentAttack ? "攻击 " + std::to_string(enemy.attackDamage) : "蓄力";
+    }
     return data;
 }
 
 void BattleScene::setEnemyIntents() {
-    const int round = _battle.getTurnState().round;
-    const auto& encounter = demoEncounter();
-    for (size_t i = 0; i < encounter.size(); ++i) {
-        const bool rest = (round % 3 == 0);
-        const int damage = encounter[i].attack + (round - 1) / 2;
-        _battle.setEnemyIntent(i, !rest, damage);
-    }
 }
 
 void BattleScene::onCardClicked(int handIndex) {
@@ -328,7 +382,9 @@ void BattleScene::onCardClicked(int handIndex) {
     const battle::Card* card = content::findCard(hand[handIndex]);
     if (card == nullptr) return;
 
-    if (_battle.getTurnState().energy < card->cost) {
+    const int actualCost = (std::max)(0, card->cost +
+        _battle.getCardPile().getHandCostDelta(static_cast<size_t>(handIndex)));
+    if (_battle.getTurnState().energy < actualCost) {
         Toast::show(this, "能量不足");
         return;
     }
@@ -517,9 +573,72 @@ void BattleScene::checkResult() {
     _resultShown = true;
     const bool won = _battle.getResult() == battle::BattleResult::PlayerWon;
     _battle.writeBackToRun(_run);
+
+    RunProgress& progress = runProgress();
+    progress.characterId = _run.characterId;
+    progress.maxHealth = _run.maxHealth;
+    progress.health = _run.playerHealth;
+    progress.deck = _run.deckCardIds;
+    progress.relics = _run.relicIds;
+    progress.gold = _run.gold;
+
     if (won) appendLog("战斗胜利！");
     else appendLog("你倒下了……");
-    scheduleOnce([this, won](float) { showResult(won); }, 0.5f, "result");
+    scheduleOnce([this, won](float) {
+        if (won) showReward();
+        else showResult(false);
+    }, 0.5f, "result");
+}
+
+void BattleScene::showReward() {
+    std::vector<const battle::Card*> pool;
+    for (const auto& card : content::getAllCards()) {
+        if (card.rarity == battle::CardRarity::Starter) continue;
+        if (card.id == "milk_egg_card") continue;
+        pool.push_back(&card);
+    }
+    std::mt19937 rng(static_cast<unsigned>(std::time(nullptr)));
+    std::shuffle(pool.begin(), pool.end(), rng);
+
+    DrawNode* overlay = DrawNode::create();
+    overlay->drawSolidRect(Vec2(0.0f, 0.0f), Vec2(_visible.width, _visible.height),
+                           Color4F(0.0f, 0.0f, 0.0f, 0.76f));
+    addChild(overlay, 100);
+
+    auto blocker = EventListenerTouchOneByOne::create();
+    blocker->setSwallowTouches(true);
+    blocker->onTouchBegan = [](Touch*, Event*) { return true; };
+    getEventDispatcher()->addEventListenerWithSceneGraphPriority(blocker, overlay);
+
+    Label* title = Theme::labelOutline("战斗胜利 · 选择一张奖励牌", 36.0f, Theme::GOLD,
+                                       Color4F(0.0f, 0.0f, 0.0f, 0.9f), 2);
+    title->setPosition(P(640.0f, 640.0f));
+    addChild(title, 103);
+
+    Label* subtitle = Theme::label("点击卡牌加入牌组，或跳过；下一场战斗会使用新牌组。", 15.0f, Theme::TEXT_DIM);
+    subtitle->setPosition(P(640.0f, 595.0f));
+    addChild(subtitle, 103);
+
+    const int count = (std::min)(3, static_cast<int>(pool.size()));
+    for (int i = 0; i < count; ++i) {
+        const std::string cardId = pool[static_cast<size_t>(i)]->id;
+        CardView* view = CardView::create(*pool[static_cast<size_t>(i)], i,
+                                          [this, cardId](int) {
+                                              RunProgress& progress = runProgress();
+                                              progress.deck.push_back(cardId);
+                                              _run.deckCardIds.push_back(cardId);
+                                              appendLog("获得奖励牌：" + cardId);
+                                              SceneRouter::get().gotoMap();
+                                          });
+        view->setScale(1.15f);
+        view->setBasePosition(P(360.0f + i * 280.0f, 380.0f));
+        addChild(view, 104);
+    }
+
+    UiButton* skip = UiButton::create("跳过奖励", Size(180.0f, 48.0f), UiButton::Style::Ghost,
+                                      []() { SceneRouter::get().gotoMap(); });
+    skip->setPosition(P(640.0f, 110.0f));
+    addChild(skip, 105);
 }
 
 void BattleScene::showResult(bool won) {
@@ -558,6 +677,7 @@ void BattleScene::showResult(bool won) {
     } else {
         UiButton* retry = UiButton::create("再试一次", Size(190.0f, 54.0f),
                                            UiButton::Style::Primary, [this]() {
+                                               runProgress().health = runProgress().maxHealth;
                                                Director::getInstance()->replaceScene(
                                                    BattleScene::createScene(_characterId));
                                            });

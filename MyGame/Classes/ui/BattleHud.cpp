@@ -1,4 +1,4 @@
-﻿#include "ui/BattleHud.h"
+#include "ui/BattleHud.h"
 
 #include <algorithm>
 
@@ -83,6 +83,24 @@ bool BattleHud::init(const std::function<void()>& onEndTurn,
     _stanceBadge->setVisible(false);
     addChild(_stanceBadge, 2);
 
+    // 真言 / 能力 / 下回合死亡
+    _mantraLabel = Theme::label("", 13.0f, Theme::GOLD_LIGHT);
+    _mantraLabel->setPosition(Vec2(640.0f, 630.0f));
+    _mantraLabel->setVisible(false);
+    addChild(_mantraLabel, 2);
+
+    _powersLabel = Theme::label("", 12.0f, Color4F(0.72f, 0.84f, 1.0f, 0.95f));
+    _powersLabel->setPosition(Vec2(640.0f, 608.0f));
+    _powersLabel->setWidth(620.0f);
+    _powersLabel->setAlignment(TextHAlignment::CENTER);
+    _powersLabel->setVisible(false);
+    addChild(_powersLabel, 2);
+
+    _deathLabel = Theme::label("下回合死亡", 15.0f, Theme::DANGER);
+    _deathLabel->setPosition(Vec2(640.0f, 584.0f));
+    _deathLabel->setVisible(false);
+    addChild(_deathLabel, 3);
+
     // 遗物
     _relicBar = Node::create();
     Label* relicCaption = Theme::label("遗物", 12.0f, Theme::TEXT_DIM);
@@ -145,9 +163,16 @@ void BattleHud::setStance(battle::StanceKind stance) {
         return;
     }
     _stanceBadge->setVisible(true);
-    const bool wrath = stance == battle::StanceKind::Wrath;
-    _stanceLabel->setString(wrath ? "愤怒 · 伤害 ×2" : "平静");
-    _stanceLabel->setColor(wrath ? Color3B(255, 140, 100) : Color3B(150, 210, 255));
+    if (stance == battle::StanceKind::Divinity) {
+        _stanceLabel->setString("神格 · 伤害 ×3");
+        _stanceLabel->setColor(Color3B(255, 222, 140));
+    } else if (stance == battle::StanceKind::Wrath) {
+        _stanceLabel->setString("愤怒 · 伤害 ×2");
+        _stanceLabel->setColor(Color3B(255, 140, 100));
+    } else {
+        _stanceLabel->setString("平静");
+        _stanceLabel->setColor(Color3B(150, 210, 255));
+    }
 }
 
 void BattleHud::setRelics(const std::vector<std::string>& relicIds) {
@@ -155,9 +180,48 @@ void BattleHud::setRelics(const std::vector<std::string>& relicIds) {
     std::string text;
     for (size_t i = 0; i < relicIds.size(); ++i) {
         if (i > 0) text += "、";
-        text += (relicIds[i] == "milk_egg" ? "奶蛋" : relicIds[i]);
+        if (relicIds[i] == "milk_egg") text += "奶蛋";
+        else if (relicIds[i] == "milk_locket") text += "奶龙吊坠";
+        else if (relicIds[i] == "letter_opener") text += "信封刀";
+        else if (relicIds[i] == "orichalcum") text += "奥利哈刚";
+        else text += relicIds[i];
     }
     _relicLabel->setString(text);
+}
+
+void BattleHud::setMantra(int current, int total) {
+    if (_mantraLabel == nullptr) return;
+    if (current <= 0 && total <= 0) {
+        _mantraLabel->setVisible(false);
+        return;
+    }
+    _mantraLabel->setVisible(true);
+    _mantraLabel->setString("真言 " + std::to_string(current) + "/10（累计 " +
+                            std::to_string(total) + "）");
+}
+
+void BattleHud::setPowers(const std::vector<std::string>& powers) {
+    if (_powersLabel == nullptr) return;
+    if (powers.empty()) {
+        _powersLabel->setVisible(false);
+        return;
+    }
+    std::string text = "能力：";
+    for (size_t i = 0; i < powers.size(); ++i) {
+        if (i > 0) text += " · ";
+        const std::string& id = powers[i];
+        if (id == "dragon_form") text += "真龙形态";
+        else if (id == "devotion") text += "虔信";
+        else if (id == "milk_descend") text += "奶龙下山";
+        else if (id == "mental_fortress") text += "心灵壁垒";
+        else text += id;
+    }
+    _powersLabel->setVisible(true);
+    _powersLabel->setString(text);
+}
+
+void BattleHud::setPendingDeath(bool pending) {
+    if (_deathLabel != nullptr) _deathLabel->setVisible(pending);
 }
 
 void BattleHud::setPlayerTurn(bool playerTurn) {

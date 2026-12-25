@@ -5,6 +5,7 @@
 #include <string>
 
 #include "scene/MapNodeView.h"
+#include "scene/RunProgress.h"
 #include "scene/SceneRouter.h"
 #include "app/SettingsLayer.h"
 #include "ui/Art.h"
@@ -193,14 +194,23 @@ void MapScene::buildBottomBar() {
     addChild(hpCaption, 10);
 
     DrawNode* hpBar = DrawNode::create();
+    const RunProgress& progress = runProgress();
+    const float hpRatio = progress.maxHealth > 0
+        ? (std::max)(0.0f, (std::min)(1.0f, static_cast<float>(progress.health) / progress.maxHealth))
+        : 0.0f;
     const Rect hpRect(64.0f + _offsetX, 20.0f, 120.0f, 14.0f);
     Theme::drawRoundedRect(hpBar, hpRect, 7.0f, Color4F(0.14f, 0.09f, 0.09f, 1.0f));
-    Theme::drawRoundedRect(hpBar, Rect(hpRect.origin.x + 2.0f, hpRect.origin.y + 2.0f,
-                                       hpRect.size.width - 4.0f, hpRect.size.height - 4.0f),
-                           5.0f, Theme::HP);
+    if (hpRatio > 0.0f) {
+        Theme::drawRoundedRect(hpBar, Rect(hpRect.origin.x + 2.0f, hpRect.origin.y + 2.0f,
+                                           (hpRect.size.width - 4.0f) * hpRatio,
+                                           hpRect.size.height - 4.0f),
+                               5.0f, Theme::HP);
+    }
     addChild(hpBar, 10);
 
-    Label* hpValue = Theme::label("80 / 80", 14.0f, Theme::TEXT_MAIN);
+    Label* hpValue = Theme::label(std::to_string(progress.health) + " / " +
+                                      std::to_string(progress.maxHealth),
+                                  14.0f, Theme::TEXT_MAIN);
     hpValue->setAnchorPoint(Vec2(0.0f, 0.5f));
     hpValue->setPosition(P(194.0f, 27.0f));
     addChild(hpValue, 10);
@@ -211,12 +221,13 @@ void MapScene::buildBottomBar() {
     coin->drawSolidCircle(P(258.0f, 27.0f), 3.0f, 0.0f, 24, Color4F(0.55f, 0.40f, 0.16f, 1.0f));
     addChild(coin, 10);
 
-    Label* coinValue = Theme::label("0", 14.0f, Theme::TEXT_DIM);
+    Label* coinValue = Theme::label(std::to_string(progress.gold), 14.0f, Theme::TEXT_DIM);
     coinValue->setAnchorPoint(Vec2(0.0f, 0.5f));
     coinValue->setPosition(P(272.0f, 27.0f));
     addChild(coinValue, 10);
 
-    UiButton* deck = UiButton::create("牌组 10", Size(104.0f, 32.0f), UiButton::Style::Ghost, []() {
+    UiButton* deck = UiButton::create("牌组 " + std::to_string(progress.deck.size()),
+                                      Size(104.0f, 32.0f), UiButton::Style::Ghost, []() {
         Toast::show(Director::getInstance()->getRunningScene(), "牌组查看将在 W3 接入");
     });
     deck->setPosition(P(372.0f, 27.0f));

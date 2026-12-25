@@ -1,4 +1,4 @@
-﻿#include "ui/EntityView.h"
+#include "ui/EntityView.h"
 
 #include <algorithm>
 #include <sstream>
@@ -110,9 +110,16 @@ void EntityView::setData(const EntityViewData& data) {
         const bool hasStance = data.stance != battle::StanceKind::None;
         _stanceBadge->setVisible(hasStance);
         if (hasStance) {
-            const bool wrath = data.stance == battle::StanceKind::Wrath;
-            _stanceLabel->setString(wrath ? "愤怒 · 伤害 ×2" : "平静");
-            _stanceLabel->setColor(wrath ? Color3B(255, 130, 90) : Color3B(150, 210, 255));
+            if (data.stance == battle::StanceKind::Divinity) {
+                _stanceLabel->setString("神格 · 伤害 ×3");
+                _stanceLabel->setColor(Color3B(255, 222, 140));
+            } else if (data.stance == battle::StanceKind::Wrath) {
+                _stanceLabel->setString("愤怒 · 伤害 ×2");
+                _stanceLabel->setColor(Color3B(255, 130, 90));
+            } else {
+                _stanceLabel->setString("平静");
+                _stanceLabel->setColor(Color3B(150, 210, 255));
+            }
         }
         if (_intentBubble != nullptr) _intentBubble->setVisible(false);
         return;

@@ -5,6 +5,7 @@
 
 #include "content/CardDatabase.h"
 #include "scene/CharacterPresets.h"
+#include "scene/RunProgress.h"
 #include "scene/SceneRouter.h"
 #include "ui/Art.h"
 #include "ui/Theme.h"
@@ -194,5 +195,7 @@ void CharacterSelectScene::startBattle() {
         Toast::show(this, "请先选择一个角色");
         return;
     }
-    SceneRouter::get().gotoBattle(characterPresets()[_selected].id);
+    const CharacterPreset& preset = characterPresets()[_selected];
+    runProgress().reset(preset.id, preset.maxHealth, preset.deck, preset.relics);
+    SceneRouter::get().gotoBattle(preset.id);
 }

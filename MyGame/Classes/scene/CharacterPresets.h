@@ -20,10 +20,7 @@ struct CharacterPreset {
 
 struct EnemyPreset {
     std::string id;
-    std::string name;
     std::string portrait;
-    int maxHealth = 30;
-    int attack = 6;
 };
 
 inline const std::vector<CharacterPreset>& characterPresets() {
@@ -67,8 +64,24 @@ inline const CharacterPreset* findCharacterPreset(const std::string& id) {
 
 inline const std::vector<EnemyPreset>& demoEncounter() {
     static const std::vector<EnemyPreset> enemies = {
-        {"centipede", "骨蜈蚣", "art/enemies/centipede.png", 42, 8},
-        {"werewolf", "翼狼", "art/enemies/werewolf.png", 36, 7}
+        {"brute", "art/enemies/brute.png"},
+        {"big_slime", "art/enemies/big_slime.png"}
     };
     return enemies;
+}
+
+inline std::string enemyPortrait(const std::string& id) {
+    static const std::vector<EnemyPreset> portraits = {
+        {"brute", "art/enemies/brute.png"},
+        {"big_slime", "art/enemies/big_slime.png"},
+        {"small_slime", "art/enemies/small_slime.png"},
+        {"centipede", "art/enemies/centipede.png"},
+        {"werewolf", "art/enemies/werewolf.png"},
+        {"diver", "art/enemies/diver.png"},
+        {"squid", "art/enemies/squid.png"}
+    };
+    for (const auto& entry : portraits) {
+        if (entry.id == id) return entry.portrait;
+    }
+    return "art/enemies/diver.png";
 }

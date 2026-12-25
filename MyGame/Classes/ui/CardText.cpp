@@ -1,4 +1,4 @@
-﻿#include "ui/CardText.h"
+#include "ui/CardText.h"
 
 #include <sstream>
 
@@ -22,6 +22,10 @@ std::string conditionSuffix(EffectCondition condition) {
             return "否则：";
         case EffectCondition::InStanceCalm:
             return "平静时：";
+        case EffectCondition::InStanceWrath:
+            return "愤怒时：";
+        case EffectCondition::NotInStanceWrath:
+            return "非愤怒时：";
         default:
             return "";
     }
@@ -60,6 +64,24 @@ std::string describeEffect(const Card& card, const EffectSpec& e) {
         case EffectKind::ExitStance:
             out << "退出姿态，+2 能量";
             break;
+        case EffectKind::GainMantra:
+            out << "获得 " << e.amount << " 层真言";
+            break;
+        case EffectKind::DamageThenBlockEqual:
+            out << "造成 " << e.amount << " 伤害，获得等量护甲";
+            break;
+        case EffectKind::DamageWithMantra:
+            out << "造成 " << e.amount << " 伤害 + 累计真言";
+            break;
+        case EffectKind::ExtraTurn:
+            out << "结束本回合，获得一个额外回合";
+            break;
+        case EffectKind::QueueDeath:
+            out << "下回合死亡";
+            break;
+        case EffectKind::AddPower:
+            out << "获得持续能力";
+            break;
     }
 
     return prefix + out.str();
@@ -82,6 +104,7 @@ std::string stanceName(StanceKind stance) {
     switch (stance) {
         case StanceKind::Calm: return "平静";
         case StanceKind::Wrath: return "愤怒";
+        case StanceKind::Divinity: return "神格";
         default: return "无";
     }
 }
@@ -133,6 +156,9 @@ std::string describe(const Card& card) {
         first = false;
         out << describeEffect(card, e);
     }
+    if (card.retain) out << "\n保留";
+    if (card.exhaust) out << "\n消耗";
+    if (card.ethereal) out << "\n虚无";
     return out.str();
 }
 
