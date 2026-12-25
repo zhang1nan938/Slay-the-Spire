@@ -1,4 +1,4 @@
-﻿#include "CardDatabase.h"
+#include "CardDatabase.h"
 
 namespace content {
 namespace {
@@ -396,6 +396,7 @@ battle::Card makeSandsOfTime()
     card.target = battle::CardTarget::SingleEnemy;
     card.rarity = battle::CardRarity::Rare;
     card.retain = true;
+    card.costReductionOnRetain = 1;
 
     card.effects.push_back(
         makeEffect(battle::EffectKind::Damage, 20));
@@ -502,7 +503,7 @@ battle::Card makeDragonForm()
     card.effects.push_back(
         makeEffect(battle::EffectKind::AddPower));
 
-    card.upgradedEthereal = true;
+    card.losesEtherealOnUpgrade = true;
 
     return card;
 }
@@ -516,13 +517,8 @@ battle::Card makeDevotion()
     card.type = battle::CardType::Power;
     card.rarity = battle::CardRarity::Rare;
 
-    card.effects.push_back(
-        makeEffect(battle::EffectKind::AddPower));
-
-    auto upgraded = makeEffect(
-        battle::EffectKind::AddPower);
-    upgraded.amount = 3;
-    card.upgradedEffects.push_back(upgraded);
+    card.effects = {makeEffect(battle::EffectKind::AddPower, 2)};
+    card.upgradedEffects = {makeEffect(battle::EffectKind::AddPower, 3)};
 
     return card;
 }
@@ -596,8 +592,19 @@ battle::Card makeTantrum()
 const std::vector<battle::Card>& getAllCards()
 {
     static const std::vector<battle::Card> cards = {
-        {"strike", "打击", 1, 6, 0},
-        {"defend", "防御", 1, 0, 5},
+        [] {
+            battle::Card card{"strike", "打击", 1, 6, 0};
+            auto effect = makeEffect(battle::EffectKind::Damage, 9);
+            effect.target = battle::CardTarget::SingleEnemy;
+            card.upgradedEffects = {effect};
+            return card;
+        }(),
+        [] {
+            battle::Card card{"defend", "防御", 1, 0, 5};
+            card.type = battle::CardType::Skill;
+            card.upgradedEffects = {makeEffect(battle::EffectKind::Block, 8)};
+            return card;
+        }(),
 
         makeCalm(),
         makeWrath(),
