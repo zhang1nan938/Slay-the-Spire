@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <string>
 #include <vector>
@@ -115,10 +115,12 @@ struct Card {
     // 非空时，只执行 effects，不再额外执行 damage/block。
     std::vector<EffectSpec> effects;
 
-    // 本阶段只保存升级数据，不执行升级。
+    // 费用 -1 和空效果列表表示沿用基础值。
     int upgradedCost = -1;
     bool upgradedRetain = false;
     std::vector<EffectSpec> upgradedEffects;
+    bool losesEtherealOnUpgrade = false;
+    int costReductionOnRetain = 0;
 };
 
 } // namespace battle

@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include <string>
 #include <vector>
 namespace battle {
@@ -10,5 +10,7 @@ struct RunState {
     int maxHealth = 30;
     int gold = 0;
     std::vector<std::string> deckCardIds;
+    // 下标与永久牌组对应；旧牌组可以留空。
+    std::vector<bool> deckCardUpgraded;
 };
 } // namespace battle
