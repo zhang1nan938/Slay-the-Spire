@@ -105,6 +105,62 @@ inline battle::EntityDefinition getBruteDefinition()
     return enemy;
 }
 
+// 潮湿海螺：45 点生命，三回合循环：
+//   第 1 回合：攻击 7。
+//   第 2 回合：获得 1 点力量，并给予玩家 1 层虚弱。
+//   第 3 回合：攻击 2 点 3 次（第 2 回合力量 +1 后实际为 3 点 3 次）。
+// 全部可由现有 EnemyAction 表达，不需要 A 改引擎。
+inline battle::EntityDefinition getWetConchDefinition()
+{
+    using namespace battle;
+
+    EntityDefinition enemy;
+    enemy.id = "wet_conch";
+    enemy.name = "潮湿海螺";
+    enemy.maxHealth = 45;
+
+    EnemyAction shellStrike;
+    shellStrike.kind = EnemyActionKind::Attack;
+    shellStrike.amount = 7;
+    shellStrike.hits = 1;
+
+    EnemyAction strengthen;
+    strengthen.kind = EnemyActionKind::ApplyStatus;
+    strengthen.status = StatusKind::Strength;
+    strengthen.amount = 1;
+    strengthen.targetPlayer = false;
+
+    EnemyAction weaken;
+    weaken.kind = EnemyActionKind::ApplyStatus;
+    weaken.status = StatusKind::Weak;
+    weaken.amount = 1;
+    weaken.targetPlayer = true;
+
+    EnemyAction multiStrike;
+    multiStrike.kind = EnemyActionKind::Attack;
+    multiStrike.amount = 2;
+    multiStrike.hits = 3;
+
+    EnemyIntentSpec first;
+    first.name = "螺壳撞击";
+    first.description = "攻击 7 点。";
+    first.actions = {shellStrike};
+
+    EnemyIntentSpec second;
+    second.name = "潮汐";
+    second.description = "获得 1 点力量，并给予 1 层虚弱。";
+    second.actions = {strengthen, weaken};
+
+    EnemyIntentSpec third;
+    third.name = "连续潮击";
+    third.description = "攻击 2 点 3 次。";
+    third.actions = {multiStrike};
+
+    enemy.pattern = {first, second, third};
+
+    return enemy;
+}
+
 // 大史莱姆（基础形态）：
 // 60 点生命，两回合循环：
 //   第 1 回合：攻击 6。
