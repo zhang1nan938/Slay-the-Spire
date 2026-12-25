@@ -109,10 +109,9 @@ inline battle::EntityDefinition getBruteDefinition()
 // 60 点生命，两回合循环：
 //   第 1 回合：攻击 6。
 //   第 2 回合：攻击 3 点 3 次，然后获得 2 点力量。
-// 特殊机制“分裂”尚未接入：生命降到一半（默认按 50%，即 <= 30）以下时，
-// 意图要立刻改为“分裂”，下个敌方回合分裂成两只小史莱姆。
-// 现有引擎的 phaseTwo 只能换意图循环，不能增加/替换敌人，
-// 等 A 支持分裂动作后再补 phaseTwoHealthPercent 和 phaseTwoPattern。
+// 特殊机制“分裂”：生命降到一半（默认按 50%，即 <= 30）以下时，
+// 意图会立刻改为“分裂”，下个敌方回合由 Battle 的 Split 动作结算，
+// 分裂成两只小史莱姆。
 inline battle::EntityDefinition getBigSlimeDefinition()
 {
     using namespace battle;
@@ -150,22 +149,21 @@ inline battle::EntityDefinition getBigSlimeDefinition()
 
     enemy.pattern = {first, second};
 
-    // TODO(等 A 实现分裂动作)：phaseTwoHealthPercent = 50;
-    // phaseTwoPattern = {“分裂”意图}。
-
-    return enemy;
-        battle::EnemyAction split;
-    split.kind = battle::EnemyActionKind::Split;
+    // 生命降到 50% 以下时切换为分裂意图。
+    EnemyAction split;
+    split.kind = EnemyActionKind::Split;
     split.splitCount = 2;
     split.spawnEnemyId = "small_slime";
 
-    battle::EnemyIntentSpec splitIntent;
+    EnemyIntentSpec splitIntent;
     splitIntent.name = "分裂";
     splitIntent.description = "分裂成两只小史莱姆。";
     splitIntent.actions = {split};
 
     enemy.phaseTwoHealthPercent = 50;
     enemy.phaseTwoPattern = {splitIntent};
+
+    return enemy;
 }
 
 // 小史莱姆：大史莱姆分裂后的形态。
