@@ -134,6 +134,7 @@ list(APPEND GAME_HEADER
      Classes/content/CharacterDefinition.h
      Classes/content/EntityDatabase.h
      Classes/content/RelicDefinition.h
+     Classes/content/RunRules.h
      )
 
 

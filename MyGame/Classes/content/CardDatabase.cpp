@@ -647,4 +647,19 @@ const battle::Card* findCard(const std::string& cardId)
     return nullptr;
 }
 
+bool isCardUpgradable(const battle::Card& card)
+{
+    return card.upgradedCost >= 0 ||
+           !card.upgradedEffects.empty() ||
+           card.upgradedRetain ||
+           card.upgradedEthereal ||
+           card.losesEtherealOnUpgrade;
+}
+
+bool isCardUpgradable(const std::string& cardId)
+{
+    const battle::Card* card = findCard(cardId);
+    return card != nullptr && isCardUpgradable(*card);
+}
+
 } // namespace content
