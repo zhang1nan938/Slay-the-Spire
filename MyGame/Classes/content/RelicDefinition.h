@@ -122,6 +122,39 @@ inline RelicDefinition getOrichalcumDefinition()
     return relic;
 }
 
+// 通用遗物：金刚杵。战斗开始时获得 1 点力量。
+inline RelicDefinition getVajraDefinition()
+{
+    RelicDefinition relic;
+    relic.id = "vajra";
+    relic.name = "金刚杵";
+    relic.description = "战斗开始时获得 1 点力量。";
+    relic.trigger = RelicTrigger::BattleStart;
+
+    RelicEffect effect;
+    effect.kind = RelicEffectKind::ApplyStatus;
+    effect.status = battle::StatusKind::Strength;
+    effect.amount = 1;
+    relic.effects.push_back(effect);
+    return relic;
+}
+
+// 通用遗物：灯笼。每场战斗第一回合额外获得 1 点能量。
+inline RelicDefinition getLanternDefinition()
+{
+    RelicDefinition relic;
+    relic.id = "lantern";
+    relic.name = "灯笼";
+    relic.description = "每场战斗的第一回合额外获得 1 点能量。";
+    relic.trigger = RelicTrigger::BattleStart;
+
+    RelicEffect effect;
+    effect.kind = RelicEffectKind::GainEnergy;
+    effect.amount = 1;
+    relic.effects.push_back(effect);
+    return relic;
+}
+
 inline const std::vector<RelicDefinition>& getAllRelics()
 {
     static const std::vector<RelicDefinition> definitions = [] {
@@ -130,6 +163,8 @@ inline const std::vector<RelicDefinition>& getAllRelics()
         result.push_back(getMilkLocketDefinition());
         result.push_back(getLetterOpenerDefinition());
         result.push_back(getOrichalcumDefinition());
+        result.push_back(getVajraDefinition());
+        result.push_back(getLanternDefinition());
 
         // 测试样例，不是 B 的正式遗物设计。
         RelicDefinition attackRelic;
