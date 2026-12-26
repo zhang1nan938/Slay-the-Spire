@@ -64,7 +64,7 @@ inline const CharacterPreset* findCharacterPreset(const std::string& id) {
 
 inline const std::vector<EnemyPreset>& demoEncounter() {
     static const std::vector<EnemyPreset> enemies = {
-        {"brute", "art/enemies/brute.png"},
+        {"brute", "art/enemies/diver.png"},
         {"big_slime", "art/enemies/big_slime.png"}
     };
     return enemies;
@@ -72,13 +72,17 @@ inline const std::vector<EnemyPreset>& demoEncounter() {
 
 inline std::string enemyPortrait(const std::string& id) {
     static const std::vector<EnemyPreset> portraits = {
-        {"brute", "art/enemies/brute.png"},
+        {"brute", "art/enemies/diver.png"},
         {"big_slime", "art/enemies/big_slime.png"},
         {"small_slime", "art/enemies/small_slime.png"},
-        {"centipede", "art/enemies/centipede.png"},
-        {"werewolf", "art/enemies/werewolf.png"},
         {"diver", "art/enemies/diver.png"},
-        {"squid", "art/enemies/squid.png"}
+        {"squid", "art/enemies/squid.png"},
+        {"whale", "art/enemies/whale.png"},
+        {"angler", "art/enemies/angler.png"},
+        {"cultist", "art/enemies/cultist.png"},
+        {"jelly", "art/enemies/jelly.png"},
+        {"plant", "art/enemies/plant.png"},
+        {"crab", "art/enemies/crab.png"}
     };
     for (const auto& entry : portraits) {
         if (entry.id == id) return entry.portrait;

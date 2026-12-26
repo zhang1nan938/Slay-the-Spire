@@ -37,7 +37,7 @@ float enemyX(int index, int count) {
 battle::EntityDefinition enemyDefinitionFor(const std::string& id) {
     if (id == "brute") {
         battle::EntityDefinition def = content::getBruteDefinition();
-        def.name = "负塔战象";
+        def.name = "深渊潜水者";
         return def;
     }
     if (id == "big_slime") return content::getBigSlimeDefinition();
