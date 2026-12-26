@@ -127,7 +127,8 @@ bool BattleScene::startModel() {
         enemyDefs.push_back(enemyDefinitionFor(enemy.id));
     }
 
-    if (!_battle.start(_run, enemyDefs, 20261214u)) return false;
+    const unsigned int battleSeed = std::random_device{}();
+    if (!_battle.start(_run, enemyDefs, battleSeed)) return false;
     return true;
 }
 

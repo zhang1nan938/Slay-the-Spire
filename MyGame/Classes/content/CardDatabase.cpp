@@ -67,7 +67,7 @@ battle::Card makeMilkEggCard()
     card.cost = 0;
     card.type = battle::CardType::Skill;
     card.retain = true;
-
+    card.exhaust = true;
     card.effects.push_back(
         makeEffect(battle::EffectKind::GainEnergy, 1));
 
