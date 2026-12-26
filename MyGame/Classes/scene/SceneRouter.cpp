@@ -1,4 +1,4 @@
-﻿#include "scene/SceneRouter.h"
+#include "scene/SceneRouter.h"
 
 #include "scene/BattleScene.h"
 #include "scene/CharacterSelectScene.h"
@@ -32,6 +32,10 @@ void SceneRouter::gotoCharacterSelect() {
 void SceneRouter::gotoBattle(const std::string& characterId) {
     _characterId = characterId;
     switchTo(BattleScene::createScene(characterId));
+}
+
+void SceneRouter::setCharacterId(const std::string& characterId) {
+    _characterId = characterId;
 }
 
 void SceneRouter::switchTo(Scene* scene) {

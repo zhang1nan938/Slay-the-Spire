@@ -197,5 +197,6 @@ void CharacterSelectScene::startBattle() {
     }
     const CharacterPreset& preset = characterPresets()[_selected];
     runProgress().reset(preset.id, preset.maxHealth, preset.deck, preset.relics);
-    SceneRouter::get().gotoBattle(preset.id);
+    SceneRouter::get().setCharacterId(preset.id);
+    SceneRouter::get().gotoMap();
 }

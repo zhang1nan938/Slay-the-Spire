@@ -12,6 +12,7 @@ public:
     void gotoMap();
     void gotoCharacterSelect();
     void gotoBattle(const std::string& characterId);
+    void setCharacterId(const std::string& characterId);
     void gotoRoom();
     void notifySceneEntered();
     const std::string& currentCharacterId() const { return _characterId; }
