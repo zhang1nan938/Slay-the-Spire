@@ -70,11 +70,25 @@ inline const std::vector<EnemyPreset>& demoEncounter() {
     return enemies;
 }
 
+inline const std::vector<EnemyPreset>& encounterForBattle(int battleIndex) {
+    static const std::vector<std::vector<EnemyPreset>> encounters = {
+        {{"brute", "art/enemies/diver.png"},
+         {"big_slime", "art/enemies/big_slime.png"}},
+        {{"wet_conch", "art/enemies/crab.png"},
+         {"brute", "art/enemies/diver.png"}},
+        {{"big_slime", "art/enemies/big_slime.png"},
+         {"wet_conch", "art/enemies/crab.png"}}
+    };
+    const size_t index = static_cast<size_t>((battleIndex < 0 ? 0 : battleIndex) % encounters.size());
+    return encounters[index];
+}
+
 inline std::string enemyPortrait(const std::string& id) {
     static const std::vector<EnemyPreset> portraits = {
         {"brute", "art/enemies/diver.png"},
         {"big_slime", "art/enemies/big_slime.png"},
         {"small_slime", "art/enemies/small_slime.png"},
+        {"wet_conch", "art/enemies/crab.png"},
         {"diver", "art/enemies/diver.png"},
         {"squid", "art/enemies/squid.png"},
         {"whale", "art/enemies/whale.png"},

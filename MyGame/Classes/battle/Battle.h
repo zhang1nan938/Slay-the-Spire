@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "CardEffect.h"
 #include "CardPile.h"
@@ -61,6 +61,8 @@ public:
                 return false;
             }
         }
+
+        if (run.deckCardUpgraded.size() > run.deckCardIds.size()) return false;
 
         for (const auto& id : run.deckCardIds) {
             const Card* card = content::findCard(id);
@@ -138,6 +140,7 @@ public:
         pendingDeath_ = false;
         extraTurnRequested_ = false;
         powers_.clear();
+        powerValues_.clear();
         result_ = BattleResult::None;
 
         relicIds_ = run.relicIds;
@@ -147,6 +150,9 @@ public:
 
         random_.seed(seed);
 
+        permanentDeckIds_ = run.deckCardIds;
+        deckUpgraded_ = run.deckCardUpgraded;
+        deckUpgraded_.resize(permanentDeckIds_.size(), false);
         pile_.initialize(run.deckCardIds, seed);
         pile_.draw(5, 10);
 
@@ -321,7 +327,8 @@ public:
             return PlayCardResult::InvalidCard;
         }
 
-        const Card card = *definition;
+        const auto instance = pile_.getHandInstance(handIndex);
+        const Card card = resolveCard(*definition, instance);
         const auto effects = effectiveEffects(card);
 
         for (const auto& effect : effects) {
@@ -361,11 +368,16 @@ public:
                         : 1;
 
             for (int i = 0; i < repeats; ++i) {
+                const bool mayUpgrade = card.id == "lesson_learned" &&
+                    effect.kind == EffectKind::Damage && liveTarget(targetIndex);
                 applyEffect(card, effect, targetIndex);
+                if (mayUpgrade && !liveTarget(targetIndex)) {
+                    upgradeRandomDeckCard();
+                }
             }
         }
 
-        pile_.finishPlayedCard(card.id, card.exhaust);
+        pile_.finishPlayedCard(instance, card.exhaust || card.type == CardType::Power);
 
         // 卡牌效果、弃牌/消耗处理完成后触发。
         // 失败出牌不会走到这里，也不会增加遗物计数。
@@ -411,14 +423,25 @@ public:
         triggerRelics(
             content::RelicTrigger::PlayerTurnEnd);
 
-        pile_.endTurn([](const std::string& id) {
-            const Card* card = content::findCard(id);
-            return card && card->retain;
-        });
         for (std::size_t i = pile_.getHand().size(); i > 0; --i) {
-            const std::size_t index = i - 1;
-            const Card* card = content::findCard(pile_.getHand()[index]);
-            if (card && card->ethereal) pile_.exhaustFromHand(index);
+            const auto index = i - 1;
+            const auto* definition = content::findCard(pile_.getHand()[index]);
+            if (!definition) {
+                pile_.discardFromHand(index);
+                continue;
+            }
+
+            const auto card = resolveCard(*definition, pile_.getHandInstance(index));
+            if (card.ethereal) {
+                pile_.exhaustFromHand(index);
+            } else if (card.retain) {
+                const int currentCost = (std::max)(0,
+                    card.cost + pile_.getHandCostDelta(index));
+                pile_.reduceHandCost(index,
+                    (std::min)(currentCost, card.costReductionOnRetain));
+            } else {
+                pile_.discardFromHand(index);
+            }
         }
 
         // 神格默认在玩家回合结束时退出；退出姿态本身不再额外给能量。
@@ -557,6 +580,7 @@ public:
         }
 
         run.playerHealth = player_.health;
+        if (run.deckCardIds == permanentDeckIds_) run.deckCardUpgraded = deckUpgraded_;
         return true;
     }
 
@@ -802,6 +826,36 @@ private:
                 }
             }
         }
+    }
+
+    Card resolveCard(const Card& base, CardPile::InstanceId instance) const
+    {
+        Card card = base;
+        if (instance >= deckUpgraded_.size() || !deckUpgraded_[instance]) return card;
+
+        if (base.upgradedCost >= 0) card.cost = base.upgradedCost;
+        if (!base.upgradedEffects.empty()) card.effects = base.upgradedEffects;
+        card.retain = base.retain || base.upgradedRetain;
+        card.ethereal = !base.losesEtherealOnUpgrade &&
+            (base.ethereal || base.upgradedEthereal);
+        return card;
+    }
+
+    void upgradeRandomDeckCard()
+    {
+        std::vector<std::size_t> candidates;
+        for (std::size_t i = 0; i < permanentDeckIds_.size(); ++i) {
+            if (deckUpgraded_[i]) continue;
+            const auto* card = content::findCard(permanentDeckIds_[i]);
+            if (card && (card->upgradedCost >= 0 || !card->upgradedEffects.empty() ||
+                         card->upgradedRetain || card->upgradedEthereal ||
+                         card->losesEtherealOnUpgrade)) {
+                candidates.push_back(i);
+            }
+        }
+        if (candidates.empty()) return;
+        std::uniform_int_distribution<std::size_t> pick(0, candidates.size() - 1);
+        deckUpgraded_[candidates[pick(random_)]] = true;
     }
 
     static bool validCard(const Card& card)
@@ -1125,6 +1179,7 @@ private:
             return;
         case EffectKind::AddPower:
             powers_.push_back(card.id);
+            powerValues_.push_back(card.id == "dragon_form" ? 0 : effect.amount);
             return;
         case EffectKind::DamageThenBlockEqual: {
             const auto targets = chooseTargets(effectTarget(card, effect), selected);
@@ -1141,7 +1196,7 @@ private:
         case EffectKind::DamageWithMantra: {
             EffectSpec damage = effect;
             damage.kind = EffectKind::Damage;
-            damage.amount = cappedAdd(effect.amount, mantra_);
+            damage.amount = cappedAdd(effect.amount, totalMantraGained_);
             applyEffect(card, damage, selected);
             return;
         }
@@ -1198,11 +1253,12 @@ private:
 
     void triggerPlayerTurnStartPowers()
     {
-        for (const auto& powerId : powers_) {
-            if (powerId == "dragon_form") {
-                applyStatus(player_, StatusKind::Strength, 1);
-            } else if (powerId == "devotion") {
-                gainMantra(2);
+        for (std::size_t i = 0; i < powers_.size(); ++i) {
+            if (powers_[i] == "dragon_form") {
+                powerValues_[i] = cappedAdd(powerValues_[i], 1);
+                turn_.energy = cappedAdd(turn_.energy, powerValues_[i]);
+            } else if (powers_[i] == "devotion") {
+                gainMantra(powerValues_[i]);
             }
         }
     }
@@ -1266,6 +1322,9 @@ private:
     int totalMantraGained_ = 0;
     bool pendingDeath_ = false;
     std::vector<std::string> powers_;
+    std::vector<int> powerValues_;
+    std::vector<std::string> permanentDeckIds_;
+    std::vector<bool> deckUpgraded_;
 
     std::mt19937 random_{};
 

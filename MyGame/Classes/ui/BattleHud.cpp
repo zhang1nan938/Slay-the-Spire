@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "content/RelicDefinition.h"
 #include "ui/Theme.h"
 #include "ui/UiButton.h"
 
@@ -180,11 +181,8 @@ void BattleHud::setRelics(const std::vector<std::string>& relicIds) {
     std::string text;
     for (size_t i = 0; i < relicIds.size(); ++i) {
         if (i > 0) text += "、";
-        if (relicIds[i] == "milk_egg") text += "奶蛋";
-        else if (relicIds[i] == "milk_locket") text += "奶龙吊坠";
-        else if (relicIds[i] == "letter_opener") text += "信封刀";
-        else if (relicIds[i] == "orichalcum") text += "奥利哈刚";
-        else text += relicIds[i];
+        const content::RelicDefinition* relic = content::findRelic(relicIds[i]);
+        text += relic != nullptr ? relic->name : relicIds[i];
     }
     _relicLabel->setString(text);
 }

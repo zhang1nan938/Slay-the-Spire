@@ -13,6 +13,9 @@ public:
     void gotoCharacterSelect();
     void gotoBattle(const std::string& characterId);
     void setCharacterId(const std::string& characterId);
+    void gotoRest();
+    void gotoTreasure();
+    void gotoDeck();
     void gotoRoom();
     void notifySceneEntered();
     const std::string& currentCharacterId() const { return _characterId; }

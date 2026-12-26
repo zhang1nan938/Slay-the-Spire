@@ -49,6 +49,10 @@ bool MapScene::init() {
 
     _map = MapViewData::demoChapter1();
 
+    RunProgress& progress = runProgress();
+    for (int id : progress.mapVisited) _visited.insert(id);
+    _current = progress.mapCurrent;
+
     if (Sprite* background = Art::cover("art/map/bg_map.png", _visible)) {
         addChild(background, -90);
     }
@@ -228,7 +232,7 @@ void MapScene::buildBottomBar() {
 
     UiButton* deck = UiButton::create("牌组 " + std::to_string(progress.deck.size()),
                                       Size(104.0f, 32.0f), UiButton::Style::Ghost, []() {
-        Toast::show(Director::getInstance()->getRunningScene(), "牌组查看将在 W3 接入");
+        SceneRouter::get().gotoDeck();
     });
     deck->setPosition(P(372.0f, 27.0f));
     addChild(deck, 10);
@@ -248,7 +252,7 @@ void MapScene::buildBottomBar() {
     }
     addChild(slots, 10);
 
-    Label* hint = Theme::label("演示地图 · 待接入 B 的 MapDef", 12.0f, Theme::TEXT_FAINT);
+    Label* hint = Theme::label("选择金色虚线节点前进 · 战斗胜利后返回地图", 12.0f, Theme::TEXT_FAINT);
     hint->setAnchorPoint(Vec2(1.0f, 0.5f));
     hint->setPosition(P(1256.0f, 27.0f));
     addChild(hint, 10);
@@ -350,10 +354,12 @@ void MapScene::onNodeClicked(int nodeId) {
 
     _visited.insert(nodeId);
     _current = nodeId;
+    RunProgress& progress = runProgress();
+    progress.mapVisited.assign(_visited.begin(), _visited.end());
+    progress.mapCurrent = _current;
     refreshStates();
     refreshMarker(true);
 
-    std::string message;
     switch (node->type) {
         case MapNodeType::Battle:
         case MapNodeType::Elite:
@@ -367,13 +373,12 @@ void MapScene::onNodeClicked(int nodeId) {
             return;
         }
         case MapNodeType::Rest:
-            message = "到达休息处 · 回血面板待接入";
-            break;
+            SceneRouter::get().gotoRest();
+            return;
         case MapNodeType::Treasure:
-            message = "打开宝箱 · 奖励面板待接入";
-            break;
+            SceneRouter::get().gotoTreasure();
+            return;
     }
-    Toast::show(this, message, 2.2f);
     setInfoText(mapNodeDescription(node->type));
 }
 

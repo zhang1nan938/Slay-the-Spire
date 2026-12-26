@@ -10,7 +10,11 @@ struct RunProgress {
     int health = 70;
     int gold = 0;
     std::vector<std::string> deck;
+    std::vector<bool> upgraded;
     std::vector<std::string> relics;
+    std::vector<int> mapVisited;
+    int mapCurrent = -1;
+    int battlesFought = 0;
 
     void reset(const std::string& id, int hp, const std::vector<std::string>& startingDeck,
                const std::vector<std::string>& startingRelics) {
@@ -19,7 +23,11 @@ struct RunProgress {
         health = hp;
         gold = 0;
         deck = startingDeck;
+        upgraded.assign(deck.size(), false);
         relics = startingRelics;
+        mapVisited.clear();
+        mapCurrent = -1;
+        battlesFought = 0;
     }
 };
 

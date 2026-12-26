@@ -40,6 +40,7 @@ battle::EntityDefinition enemyDefinitionFor(const std::string& id) {
         def.name = "深渊潜水者";
         return def;
     }
+    if (id == "wet_conch") return content::getWetConchDefinition();
     if (id == "big_slime") return content::getBigSlimeDefinition();
     if (id == "small_slime") return content::getSmallSlimeDefinition();
     battle::EntityDefinition fallback;
@@ -111,6 +112,10 @@ bool BattleScene::startModel() {
         _run.maxHealth = progress.maxHealth;
         _run.playerHealth = progress.health;
         _run.deckCardIds = progress.deck;
+        _run.deckCardUpgraded = progress.upgraded;
+        if (_run.deckCardUpgraded.size() != _run.deckCardIds.size()) {
+            _run.deckCardUpgraded.assign(_run.deckCardIds.size(), false);
+        }
         _run.relicIds = progress.relics;
         _run.gold = progress.gold;
     } else {
@@ -119,15 +124,18 @@ bool BattleScene::startModel() {
         _run.maxHealth = preset->maxHealth;
         _run.playerHealth = preset->maxHealth;
         _run.deckCardIds = preset->deck;
+        _run.deckCardUpgraded.assign(preset->deck.size(), false);
         _run.relicIds = preset->relics;
     }
 
     std::vector<battle::EntityDefinition> enemyDefs;
-    for (const auto& enemy : demoEncounter()) {
+    const auto& encounter = encounterForBattle(progress.battlesFought);
+    for (const auto& enemy : encounter) {
         enemyDefs.push_back(enemyDefinitionFor(enemy.id));
     }
 
-    if (!_battle.start(_run, enemyDefs, 20261214u)) return false;
+    const unsigned int battleSeed = std::random_device{}();
+    if (!_battle.start(_run, enemyDefs, battleSeed)) return false;
     return true;
 }
 
@@ -579,8 +587,13 @@ void BattleScene::checkResult() {
     progress.maxHealth = _run.maxHealth;
     progress.health = _run.playerHealth;
     progress.deck = _run.deckCardIds;
+    progress.upgraded = _run.deckCardUpgraded;
+    if (progress.upgraded.size() != progress.deck.size()) {
+        progress.upgraded.resize(progress.deck.size(), false);
+    }
     progress.relics = _run.relicIds;
     progress.gold = _run.gold;
+    progress.battlesFought += 1;
 
     if (won) appendLog("战斗胜利！");
     else appendLog("你倒下了……");
@@ -626,6 +639,7 @@ void BattleScene::showReward() {
                                           [this, cardId](int) {
                                               RunProgress& progress = runProgress();
                                               progress.deck.push_back(cardId);
+                                              progress.upgraded.push_back(false);
                                               _run.deckCardIds.push_back(cardId);
                                               appendLog("获得奖励牌：" + cardId);
                                               SceneRouter::get().gotoMap();

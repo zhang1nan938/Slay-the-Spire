@@ -2,9 +2,12 @@
 
 #include "scene/BattleScene.h"
 #include "scene/CharacterSelectScene.h"
+#include "scene/DeckScene.h"
 #include "scene/MainMenuScene.h"
 #include "scene/MapScene.h"
+#include "scene/RestScene.h"
 #include "scene/RoomScene.h"
+#include "scene/TreasureScene.h"
 
 USING_NS_CC;
 
@@ -36,6 +39,18 @@ void SceneRouter::gotoBattle(const std::string& characterId) {
 
 void SceneRouter::setCharacterId(const std::string& characterId) {
     _characterId = characterId;
+}
+
+void SceneRouter::gotoRest() {
+    switchTo(RestScene::createScene());
+}
+
+void SceneRouter::gotoTreasure() {
+    switchTo(TreasureScene::createScene());
+}
+
+void SceneRouter::gotoDeck() {
+    switchTo(DeckScene::createScene());
 }
 
 void SceneRouter::switchTo(Scene* scene) {

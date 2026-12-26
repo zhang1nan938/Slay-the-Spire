@@ -1,9 +1,10 @@
-﻿#include "scene/MainMenuScene.h"
+#include "scene/MainMenuScene.h"
 
 #include <functional>
 #include <string>
 
 #include "scene/SceneRouter.h"
+#include "scene/RunProgress.h"
 #include "app/SettingsLayer.h"
 #include "ui/Art.h"
 #include "ui/Theme.h"
@@ -118,8 +119,11 @@ void MainMenuScene::buildMenuPanel() {
     SceneRouter::get().gotoRoom();
 }},
     {"牌组", UiButton::Style::Ghost, []() {
-        Toast::show(Director::getInstance()->getRunningScene(),
-                    "牌组查看将在 W3 接入");
+        if (runProgress().deck.empty()) {
+            Toast::show(Director::getInstance()->getRunningScene(), "先开始一局冒险");
+        } else {
+            SceneRouter::get().gotoDeck();
+        }
     }},
     {"设置", UiButton::Style::Ghost, []() {
         SettingsLayer::open();
