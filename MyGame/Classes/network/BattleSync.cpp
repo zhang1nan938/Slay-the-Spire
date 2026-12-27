@@ -16,7 +16,7 @@ namespace net {
 namespace {
 using Clock = std::chrono::steady_clock;
 using SocketState = NetworkTransport::State;
-constexpr const char* kHello = R"({"v":1,"type":"hello"})";
+constexpr const char* kHello = R"({"v":2,"type":"hello"})";
 constexpr const char* kHeartbeat = R"({"v":1,"type":"heartbeat"})";
 
 bool reject(std::string& error, const char* reason) {

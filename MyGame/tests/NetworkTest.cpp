@@ -55,7 +55,7 @@ TEST_CASE(codecChecksDataBeforePublishing) {
     CHECK(after.action == Action::Play && after.value == 3 && after.request == 4);
     CHECK(!CommandCodec::decode(json + "trailing", after));
     CHECK(!CommandCodec::decode(json + std::string(1, '\0'), after));
-    CHECK(!CommandCodec::decode(R"({"v":2,"type":"play","rev":2,"request":4,"value":3,"target":0})", after));
+    CHECK(!CommandCodec::decode(R"({"v":3,"type":"play","rev":2,"request":4,"value":3,"target":0})", after));
     CHECK(!CommandCodec::decode(R"({"v":1,"type":"play","rev":2,"request":4,"value":3,"actor":0,"target":0})", after));
     CHECK(!CommandCodec::decode(R"({"v":1,"type":"play","rev":2,"request":4,"value":false,"target":0})", after));
     CHECK(!CommandCodec::decode(std::string(40000, '['), after));
@@ -111,7 +111,7 @@ TEST_CASE(staleIndexAndRepeatedRequestDoNotConsumeCards) {
     NetworkTransport client;
     CHECK(host.host(0) && client.connect("127.0.0.1", host.localPort()));
     pump(host, client, [&]{return client.state() == NetworkTransport::State::Connected;});
-    CHECK(client.send(R"({"v":1,"type":"hello"})"));
+    CHECK(client.send(R"({"v":2,"type":"hello"})"));
     auto read = [&]() {
         std::string body;
         pump(host, client, [&]{return !body.empty() || client.receive(body);});

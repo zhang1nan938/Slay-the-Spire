@@ -12,7 +12,7 @@ namespace CommandCodec {
 namespace {
 using namespace rapidjson;
 using JsonWriter = Writer<StringBuffer>;
-constexpr int kVersion = 1;
+constexpr int kVersion = 2;
 constexpr int kMaxId = 100000000;
 const char* const kActions[] = {
     "choose", "ready", "start", "play", "end",
