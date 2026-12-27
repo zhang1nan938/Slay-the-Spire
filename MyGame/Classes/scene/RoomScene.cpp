@@ -498,6 +498,25 @@ void RoomScene::refresh() {
     _rewardView->setVisible(phase == net::Phase::CardReward ||
                             phase == net::Phase::RelicReward ||
                             phase == net::Phase::Rest);
+    // 离开战斗/奖励界面时清掉旧的 CardView/UiButton，避免隐藏节点仍拦截地图点击。
+    if (phase != net::Phase::Fighting) {
+        for (CardView* view : _handViews) {
+            if (view != nullptr) view->removeFromParentAndCleanup(true);
+        }
+        _handViews.clear();
+    }
+    if (phase != net::Phase::CardReward && phase != net::Phase::RelicReward &&
+        phase != net::Phase::Rest) {
+        if (_rewardContent != nullptr) _rewardContent->removeAllChildren();
+        _rewardCardViews.clear();
+        _campaignButtons.clear();
+    }
+    if (phase != net::Phase::Map) {
+        for (UiButton* button : _mapButtons) {
+            if (button != nullptr) button->removeFromParentAndCleanup(true);
+        }
+        _mapButtons.clear();
+    }
     refreshLinkStatus();
 
     if (phase == net::Phase::Lobby) {
@@ -568,6 +587,10 @@ void RoomScene::refresh() {
 
 void RoomScene::refreshMap() {
     if (_mapScrollLayer == nullptr) return;
+    for (UiButton* button : _mapButtons) {
+        if (button != nullptr) button->removeFromParentAndCleanup(true);
+    }
+    _mapButtons.clear();
     _mapScrollLayer->removeAllChildren();
     _mapNodeViews.clear();
 
@@ -686,6 +709,28 @@ void RoomScene::refreshMap() {
         info << "    等待房主选择路线";
     }
     _mapInfoLabel->setString(info.str());
+
+    const char* typeNames[] = {"普通战斗", "精英战斗", "休息", "宝箱", "首领"};
+    const bool canChoose = _sync.link() == net::Link::Online &&
+                           _sync.seat() == 0 && !_sync.pending();
+    const int optionCount = static_cast<int>(state.mapOptions.size());
+    const float spacing = 148.0f;
+    const float buttonStartX = 640.0f - spacing * (optionCount - 1) * 0.5f;
+    for (int i = 0; i < optionCount; ++i) {
+        const net::MapNodeView* node = findRoomNode(state, state.mapOptions[i]);
+        if (node == nullptr) continue;
+        const int nodeId = node->id;
+        const std::string text = std::string("进入 · ") +
+            typeNames[(std::max)(0, (std::min)(4, node->type))];
+        UiButton* button = UiButton::create(text, Size(138.0f, 40.0f),
+            UiButton::Style::Primary, [this, nodeId]() {
+                onMapNodeClicked(nodeId);
+            });
+        button->setPosition(P(buttonStartX + spacing * i, 614.0f));
+        button->setEnabled(canChoose);
+        _mapView->addChild(button, 10);
+        _mapButtons.push_back(button);
+    }
 }
 
 void RoomScene::refreshBattle() {

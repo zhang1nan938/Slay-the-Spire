@@ -104,6 +104,7 @@ private:
     UiButton* _leaveButton = nullptr;
     UiButton* _endTurnButton = nullptr;
     std::vector<UiButton*> _campaignButtons;
+    std::vector<UiButton*> _mapButtons;
     std::vector<MapNodeView*> _mapNodeViews;
     std::vector<CardView*> _handViews;
     std::vector<CardView*> _rewardCardViews;
