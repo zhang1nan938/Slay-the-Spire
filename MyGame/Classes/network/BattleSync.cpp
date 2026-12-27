@@ -4,6 +4,7 @@
 #include "network/CoopBattle.h"
 #include "network/NetworkTransport.h"
 #include "content/CardDatabase.h"
+#include "content/CharacterDefinition.h"
 #include "content/RelicDefinition.h"
 
 #include <algorithm>
@@ -44,34 +45,67 @@ struct BattleSync::Impl {
 
     void initializeMap() {
         room.map.clear();
+        room.mapVisited.clear();
         std::mt19937 rng(20261227u);
         const int counts[] = {3,2,4,3,2,3,4,2,3,4,3,2,3,4,2};
         const int layerCount = static_cast<int>(sizeof(counts) / sizeof(*counts));
+        std::vector<int> special(layerCount, 0);
+        static const int kElitePatterns[][3] = {
+            {3, 7, 11}, {3, 7, 12}, {3, 8, 12}, {4, 8, 12}, {4, 9, 12}
+        };
+        const int* elitePattern = kElitePatterns[rng() % 5];
+        for (int i = 0; i < 3; ++i) special[elitePattern[i]] = 1;
+        for (int base = 0; base < layerCount; base += 5) {
+            std::vector<int> candidates;
+            for (int layer = base; layer < base + 5 && layer < layerCount; ++layer) {
+                if (special[layer] == 0) candidates.push_back(layer);
+            }
+            std::shuffle(candidates.begin(), candidates.end(), rng);
+            if (candidates.size() >= 2) {
+                special[candidates[0]] = 3; // 宝箱
+                special[candidates[1]] = 2; // 休息
+            }
+        }
+
+        static const float kLanes2[2] = {360.0f, 920.0f};
+        static const float kLanes3[3] = {220.0f, 640.0f, 1060.0f};
+        static const float kLanes4[4] = {190.0f, 510.0f, 790.0f, 1090.0f};
         std::vector<std::vector<int>> layers(layerCount);
         for (int layer = 0; layer < layerCount; ++layer) {
-            for (int k = 0; k < counts[layer]; ++k) {
+            const int count = counts[layer];
+            std::vector<float> lanes;
+            if (count == 2) lanes.assign(kLanes2, kLanes2 + 2);
+            else if (count == 3) lanes.assign(kLanes3, kLanes3 + 3);
+            else lanes.assign(kLanes4, kLanes4 + 4);
+            std::shuffle(lanes.begin(), lanes.end(), rng);
+            for (int k = 0; k < count; ++k) {
                 MapNodeView node;
                 node.id = static_cast<int>(room.map.size());
                 node.type = 0;
-                node.x = 160 + (k * 980) / (counts[layer] - 1) +
-                    static_cast<int>(rng() % 41) - 20;
-                node.y = 120 + layer * 110 + static_cast<int>(rng() % 21) - 10;
+                float x = lanes[k] + static_cast<float>(static_cast<int>(rng() % 41) - 20);
+                x = (std::max)(130.0f, (std::min)(1150.0f, x));
+                node.x = static_cast<int>(std::lround(x));
+                node.y = static_cast<int>(std::lround(
+                    160.0f + layer * 130.0f +
+                    static_cast<float>(static_cast<int>(rng() % 25) - 12)));
                 room.map.push_back(node);
                 layers[layer].push_back(node.id);
             }
-        }
-        // 精英整层，休息和宝箱各占若干普通层中的一个节点。
-        for (int layer : {3, 7, 11})
-            for (int id : layers[layer]) room.map[id].type = 1;
-        for (int base = 0; base < layerCount; base += 5) {
-            std::vector<int> candidates;
-            for (int layer = base; layer < (std::min)(base + 5, layerCount); ++layer)
-                if (room.map[layers[layer][0]].type == 0) candidates.push_back(layer);
-            if (candidates.size() >= 2) {
-                room.map[layers[candidates[0]][0]].type = 3;
-                room.map[layers[candidates[1]][0]].type = 2;
+            if (special[layer] == 1) {
+                for (int id : layers[layer]) room.map[id].type = 1;
+            } else if (special[layer] != 0) {
+                const int pick = static_cast<int>(rng() % count);
+                room.map[layers[layer][pick]].type = special[layer];
             }
         }
+        MapNodeView boss;
+        boss.id = static_cast<int>(room.map.size());
+        boss.type = 4;
+        boss.x = 640;
+        boss.y = 160 + layerCount * 130;
+        room.map.push_back(boss);
+        for (int id : layers.back()) room.map[id].next = {boss.id};
+
         auto addEdge = [this](int from, int to) {
             auto& next = room.map[static_cast<std::size_t>(from)].next;
             if (std::find(next.begin(), next.end(), to) == next.end()) next.push_back(to);
@@ -88,27 +122,48 @@ struct BattleSync::Impl {
             }
             for (int to : layers[layer + 1]) {
                 bool incoming = false;
-                for (int from : layers[layer])
+                for (int from : layers[layer]) {
                     incoming = incoming || std::find(room.map[from].next.begin(),
                         room.map[from].next.end(), to) != room.map[from].next.end();
+                }
                 if (!incoming) {
                     int nearest = layers[layer][0];
-                    for (int from : layers[layer])
+                    for (int from : layers[layer]) {
                         if (std::abs(room.map[from].x - room.map[to].x) <
-                            std::abs(room.map[nearest].x - room.map[to].x)) nearest = from;
+                            std::abs(room.map[nearest].x - room.map[to].x)) {
+                            nearest = from;
+                        }
+                    }
                     addEdge(nearest, to);
                 }
             }
         }
-        MapNodeView boss;
-        boss.id = static_cast<int>(room.map.size()); boss.type = 4;
-        boss.x = 640; boss.y = 1800;
-        room.map.push_back(boss);
-        for (int id : layers.back()) room.map[id].next = {boss.id};
         room.mapCurrent = -1;
         room.mapOptions = layers.front();
         room.rewardNodeType = -1;
         room.rewardChooser = -1;
+    }
+
+    void initializePlayer(int index) {
+        if (index < 0 || index > 1) return;
+        PlayerView& view = room.players[index];
+        const content::CharacterDefinition character =
+            view.hero == 1 ? content::getSukunaDefinition()
+                           : content::getMilkDragonDefinition();
+        view.maxHp = character.entity.maxHealth;
+        view.hp = view.maxHp;
+        view.block = 0;
+        view.energy = 0;
+        view.draw = 0;
+        view.discard = 0;
+        view.hand.clear();
+        view.status.clear();
+        view.deck = character.startingDeck;
+        view.upgraded.assign(view.deck.size(), false);
+        view.relics = character.startingRelics;
+        view.sukunaFingerCount = 0;
+        view.cardRewards.clear();
+        view.rewardChosen = false;
     }
 
     const MapNodeView* findMapNode(int id) const {
@@ -166,6 +221,10 @@ struct BattleSync::Impl {
         std::shuffle(pool.begin(), pool.end(), rng);
         room.relicRewards.assign(pool.begin(), pool.begin() +
             (std::min<std::size_t>)(2, pool.size()));
+        if (room.relicRewards.empty()) {
+            finishReward();
+            return;
+        }
         room.rewardChooser = 0;
         room.phase = Phase::RelicReward;
     }
@@ -218,16 +277,16 @@ struct BattleSync::Impl {
                 if (!room.players[0].ready || !room.players[1].ready)
                     return reject(error, "双方准备后才能开始。");
                 initializeMap();
-                // 保留旧版“点击开始后立即进入第一场战斗”的操作习惯；
-                // 第一场结束后再进入同步地图，后续房间由房主选择节点。
-                const MapNodeView* first = findMapNode(room.mapOptions.front());
-                if (!first) return reject(error, "地图初始化失败。");
-                room.mapCurrent = first->id;
-                room.mapOptions = first->next;
-                room.rewardNodeType = first->type;
-                battle = std::make_unique<CoopBattle>();
-                if (!battle->start(room, std::random_device{}()))
-                    return reject(error, "开战失败，请核对卡牌和遗物数据。");
+                initializePlayer(0);
+                initializePlayer(1);
+                battle.reset();
+                // 合作模式先进入和单机相同的路线地图，由房主选择下一节点。
+                room.phase = Phase::Map;
+                room.mapCurrent = -1;
+                room.rewardNodeType = -1;
+                room.rewardChooser = -1;
+                room.enemies.clear();
+                addLog("双人远征开始，请房主在地图上选择路线。");
                 return true;
             }
             default: return reject(error, "请先开始战斗。");
@@ -240,11 +299,19 @@ struct BattleSync::Impl {
             const MapNodeView* node = findMapNode(c.value);
             if (!node) return reject(error, "找不到地图节点。");
             room.mapCurrent = node->id;
+            if (std::find(room.mapVisited.begin(), room.mapVisited.end(), node->id) ==
+                room.mapVisited.end()) {
+                room.mapVisited.push_back(node->id);
+            }
             room.mapOptions = node->next;
             room.rewardNodeType = node->type;
             if (node->type == 2) {
-                for (auto& player : room.players) player.hp = (std::min)(player.maxHp, player.hp + player.maxHp / 4);
-                addLog("休息处回复了两名队员的生命。");
+                for (auto& player : room.players) {
+                    const int heal = player.maxHp * 30 / 100;
+                    player.hp = (std::min)(player.maxHp, player.hp + heal);
+                }
+                room.phase = Phase::Rest;
+                addLog("休息处回复了两名队员 30% 的生命。");
                 return true;
             }
             if (node->type == 3) {
@@ -252,8 +319,14 @@ struct BattleSync::Impl {
                 return true;
             }
             battle = std::make_unique<CoopBattle>();
-            if (!battle->start(room, std::random_device{}()))
+            if (!battle->start(room, std::random_device{}())) {
                 return reject(error, "开战失败，请核对卡牌和遗物数据。");
+            }
+            return true;
+        }
+        if (room.phase == Phase::Rest && c.action == Action::ContinueRoom) {
+            room.phase = Phase::Map;
+            room.rewardNodeType = -1;
             return true;
         }
         if (room.phase == Phase::CardReward &&

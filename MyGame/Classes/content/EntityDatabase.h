@@ -677,4 +677,28 @@ inline battle::EntityDefinition getFinalBossDefinition(const std::string& charac
     enemy.pattern = {first, second, third, fourth};
     return enemy;
 }
+
+// 按 id 取单机战斗和联机战斗共用的敌人定义。
+inline battle::EntityDefinition getEnemyDefinitionById(const std::string& id)
+{
+    if (id == "brute") return getBruteDefinition();
+    if (id == "wet_conch") return getWetConchDefinition();
+    if (id == "big_slime") return getBigSlimeDefinition();
+    if (id == "small_slime") return getSmallSlimeDefinition();
+    if (id == "sewer_clam") return getSewerClamDefinition();
+    if (id == "strange_bird") return getStrangeBirdDefinition();
+    if (id == "biter_first") return getBiterFirstDefinition();
+    if (id == "biter_second") return getBiterSecondDefinition();
+    if (id == "bell_monk") return getBellMonkDefinition();
+    if (id == "eerie_coral") return getEerieCoralDefinition();
+    if (id == "fault_robot") return getFaultRobotDefinition();
+    if (id == "boss_bear") return getFinalBossDefinition("milk_dragon");
+    if (id == "boss_gojo") return getFinalBossDefinition("sukuna");
+
+    battle::EntityDefinition fallback;
+    fallback.id = id;
+    fallback.name = id;
+    fallback.maxHealth = 30;
+    return fallback;
+}
 } // namespace content

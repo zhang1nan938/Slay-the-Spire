@@ -2,82 +2,72 @@
 
 #include "content/CardDatabase.h"
 #include "content/CharacterDefinition.h"
+#include "content/EntityDatabase.h"
 #include "content/RelicDefinition.h"
 
 #include <algorithm>
+#include <random>
 #include <sstream>
 #include <utility>
+#include <vector>
 
 namespace net {
 namespace {
 
 const int kMaxLogLines = 12;
 
-battle::EntityDefinition makeBoss()
+struct EnemyIntentText {
+    bool valid = false;
+    bool attacking = true;
+    std::string text;
+};
+
+const std::vector<std::vector<std::string>>& normalEncounters()
 {
-    using namespace battle;
+    static const std::vector<std::vector<std::string>> encounters = {
+        {"biter_first", "biter_second"},
+        {"fault_robot"},
+        {"big_slime"},
+        {"wet_conch"},
+        {"sewer_clam"},
+        {"brute"}
+    };
+    return encounters;
+}
 
-    EntityDefinition boss;
-    boss.id = "lan_boss_rune_guardian";
-    boss.name = "赤纹守卫";
-    boss.maxHealth = 124;
+const std::vector<std::vector<std::string>>& eliteEncounters()
+{
+    static const std::vector<std::vector<std::string>> encounters = {
+        {"eerie_coral"},
+        {"bell_monk"},
+        {"strange_bird"}
+    };
+    return encounters;
+}
 
-    EnemyAction opening;
-    opening.kind = EnemyActionKind::Attack;
-    opening.amount = 8;
-    EnemyIntentSpec first;
-    first.name = "沉重挥击";
-    first.description = "攻击 8";
-    first.actions = {opening};
+std::vector<battle::EntityDefinition> makeEncounter(const RoomState& state,
+                                                     unsigned int seed)
+{
+    std::vector<std::string> ids;
+    const int nodeType = state.rewardNodeType;
+    if (nodeType == 4) {
+        // 联机最终首领沿用单机机制；按房主角色选择贴图版本。
+        ids.push_back(state.players[0].hero == 1 ? "boss_gojo" : "boss_bear");
+    } else if (nodeType == 1) {
+        std::mt19937 rng(seed);
+        const auto& pool = eliteEncounters();
+        ids = pool[rng() % pool.size()];
+    } else {
+        std::mt19937 rng(seed);
+        const auto& pool = normalEncounters();
+        ids = pool[rng() % pool.size()];
+    }
 
-    EnemyAction pair;
-    pair.kind = EnemyActionKind::Attack;
-    pair.amount = 5;
-    pair.hits = 2;
-    EnemyAction weaken;
-    weaken.kind = EnemyActionKind::ApplyStatus;
-    weaken.status = StatusKind::Weak;
-    weaken.amount = 1;
-    weaken.targetPlayer = true;
-    EnemyIntentSpec second;
-    second.name = "双重压制";
-    second.description = "攻击 5 两次，并施加 1 层虚弱";
-    second.actions = {pair, weaken};
-
-    EnemyAction block;
-    block.kind = EnemyActionKind::Block;
-    block.amount = 8;
-    EnemyAction slam;
-    slam.kind = EnemyActionKind::Attack;
-    slam.amount = 10;
-    slam.playerBlockThreshold = 10;
-    slam.alternativeAmount = 6;
-    EnemyIntentSpec third;
-    third.name = "蓄势重击";
-    third.description = "攻击 10；目标格挡至少 10 时攻击 6，并获得 8 格挡";
-    third.actions = {block, slam};
-
-    boss.pattern = {first, second, third};
-    boss.phaseTwoHealthPercent = 50;
-
-    EnemyAction flurry;
-    flurry.kind = EnemyActionKind::Attack;
-    flurry.amount = 6;
-    flurry.hits = 3;
-    EnemyIntentSpec phaseTwoFirst;
-    phaseTwoFirst.name = "狂怒连斩";
-    phaseTwoFirst.description = "连续攻击 3 次，每次 6";
-    phaseTwoFirst.actions = {flurry};
-
-    EnemyAction heavy;
-    heavy.kind = EnemyActionKind::Attack;
-    heavy.amount = 14;
-    EnemyIntentSpec phaseTwoSecond;
-    phaseTwoSecond.name = "赤纹爆发";
-    phaseTwoSecond.description = "攻击 14";
-    phaseTwoSecond.actions = {heavy};
-    boss.phaseTwoPattern = {phaseTwoFirst, phaseTwoSecond};
-    return boss;
+    std::vector<battle::EntityDefinition> result;
+    for (const std::string& id : ids) {
+        result.push_back(content::getEnemyDefinitionById(id));
+    }
+    return result;
 }
 
 battle::RunState makeRun(int hero)
@@ -114,7 +104,6 @@ std::string statusName(battle::StatusKind kind)
 
 std::string effectText(const battle::Card& card)
 {
-    // 首领的两阶段意图均包含攻击，五体投地只触发虚弱分支。
     if (card.id == "prostration") return "伤害5  格挡5  虚弱1";
     if (card.id == "milk_gloom") return "格挡12  保留";
     if (card.id == "milk_egg_card") return "能量+1  保留";
@@ -159,10 +148,15 @@ std::string effectText(const battle::Card& card)
         case battle::EffectKind::EnterStance:
             text << (effect.stance == battle::StanceKind::Calm
                          ? "进入平静"
-                         : "进入愤怒");
+                         : (effect.stance == battle::StanceKind::Wrath
+                                ? "进入愤怒"
+                                : "进入神格"));
             break;
         case battle::EffectKind::ExitStance:
             text << "退出姿态";
+            break;
+        case battle::EffectKind::GainMantra:
+            text << "获得真言 " << effect.amount;
             break;
         case battle::EffectKind::Heal:
             text << "回复 " << effect.amount;
@@ -221,12 +215,39 @@ std::string effectText(const battle::Card& card)
     return text.str();
 }
 
-std::string describeIntent(const battle::EnemyIntentSpec& intent)
+EnemyIntentText describeIntent(const battle::Battle& game,
+                               std::size_t enemyIndex)
 {
-    if (!intent.description.empty()) {
-        return intent.name + "：" + intent.description;
+    EnemyIntentText result;
+    const auto& intents = game.getEnemyIntents();
+    if (enemyIndex >= game.getEnemies().size() ||
+        enemyIndex >= intents.size()) {
+        return result;
     }
-    return intent.name;
+    const battle::Combatant& enemy = game.getEnemies()[enemyIndex];
+    if (enemy.health <= 0) return result;
+    const battle::EnemyIntentSpec& intent = intents[enemyIndex];
+    if (intent.hidden) return result;
+
+    result.valid = true;
+    bool attacking = false;
+    std::string damageText;
+    for (const auto& action : intent.actions) {
+        if (action.kind != battle::EnemyActionKind::Attack) continue;
+        attacking = true;
+        const int hits = (std::max)(1, action.hits);
+        const int perHit = game.previewEnemyAttackDamage(enemyIndex, action);
+        if (!damageText.empty()) damageText += " + ";
+        damageText += std::to_string(perHit);
+        if (hits > 1) damageText += "×" + std::to_string(hits);
+    }
+    result.attacking = attacking;
+    result.text = intent.name.empty() ? (attacking ? "攻击" : "行动")
+                                      : intent.name;
+    if (attacking && !damageText.empty()) {
+        result.text += " " + damageText;
+    }
+    return result;
 }
 
 std::string describeStatuses(const battle::Combatant& entity)
@@ -255,6 +276,49 @@ int resultDamageTaken(const battle::Combatant& before,
                       const battle::Combatant& after)
 {
     return (std::max)(0, before.health - after.health);
+}
+
+int livingEnemyCount(const battle::Battle& game)
+{
+    int count = 0;
+    for (const auto& enemy : game.getEnemies()) {
+        if (enemy.health > 0) ++count;
+    }
+    return count;
+}
+
+int totalEnemyHealth(const battle::Battle& game)
+{
+    int total = 0;
+    for (const auto& enemy : game.getEnemies()) {
+        total += (std::max)(0, enemy.health);
+    }
+    return total;
+}
+
+void fillEnemyView(EnemyView& view,
+                   const battle::EntityDefinition& definition,
+                   const battle::Combatant& enemy,
+                   const EnemyIntentText& intent)
+{
+    view.id = definition.id;
+    view.name = definition.name;
+    view.hp = enemy.health;
+    view.maxHp = definition.maxHealth;
+    view.block = enemy.block;
+    view.alive = enemy.health > 0;
+    view.status = describeStatuses(enemy);
+    view.intent = intent.text;
+    view.intentValid = intent.valid;
+    view.intentAttacking = intent.attacking;
+    view.strength = enemy.strength;
+    view.vulnerable = enemy.vulnerable;
+    view.weak = enemy.weak;
+    view.poison = enemy.poison;
+    view.burn = static_cast<int>((std::min)(enemy.burn, 1000000LL));
+    view.dust = static_cast<int>((std::min)(enemy.dust, 1000000LL));
+    view.platedArmor = enemy.platedArmor;
+    view.intangible = enemy.intangible;
 }
 
 }  // namespace
@@ -287,7 +351,9 @@ bool CoopBattle::start(RoomState& state, unsigned int seed)
 
     battles_[0].reset(new battle::Battle());
     battles_[1].reset(new battle::Battle());
-    const battle::EntityDefinition boss = makeBoss();
+    const std::vector<battle::EntityDefinition> enemies =
+        makeEncounter(state, seed);
+    if (enemies.empty()) return false;
 
     for (std::size_t i = 0; i < battles_.size(); ++i) {
         const int hero = state.players[i].hero;
@@ -306,7 +372,7 @@ bool CoopBattle::start(RoomState& state, unsigned int seed)
         }
         const unsigned int playerSeed =
             seed + static_cast<unsigned int>(i) * 0x9e3779b9u;
-        if (!battles_[i]->start(run, {boss}, playerSeed)) {
+        if (!battles_[i]->start(run, enemies, playerSeed)) {
             battles_[0].reset();
             battles_[1].reset();
             return false;
@@ -321,11 +387,14 @@ bool CoopBattle::start(RoomState& state, unsigned int seed)
     state.phase = Phase::Fighting;
     state.active = 0;
     state.round = 1;
-    state.enemy = boss.name;
-    state.enemyMaxHp = boss.maxHealth;
     state.log.clear();
     refresh(state);
-    appendLog(state, "两名冒险者进入战斗，共同挑战赤纹守卫。");
+    std::ostringstream names;
+    for (std::size_t i = 0; i < state.enemies.size(); ++i) {
+        if (i > 0) names << "、";
+        names << state.enemies[i].name;
+    }
+    appendLog(state, "遭遇敌人：" + names.str() + "。");
     appendLog(state, heroName(state.players[0].hero) + "先行动。");
     refresh(state);
     return true;
@@ -363,14 +432,16 @@ bool CoopBattle::play(RoomState& state,
 {
     error.clear();
     if (!isRunning(state, player, error)) return false;
-    if (target != 0) {
-        error = "请将卡牌目标设为首领（目标 0）。";
-        return false;
-    }
     if (handIndex < 0 ||
         static_cast<std::size_t>(handIndex) >=
             battles_[player]->getCardPile().getHand().size()) {
         error = "手牌编号无效。";
+        return false;
+    }
+    if (target < 0 ||
+        static_cast<std::size_t>(target) >=
+            battles_[player]->getEnemies().size()) {
+        error = "目标敌人无效。";
         return false;
     }
 
@@ -385,8 +456,7 @@ bool CoopBattle::play(RoomState& state,
 
     const battle::Combatant playerBefore =
         battles_[player]->getPlayer();
-    const battle::Combatant enemyBefore =
-        battles_[player]->getEnemy();
+    const int enemyHealthBefore = totalEnemyHealth(*battles_[player]);
     const int energyBefore =
         battles_[player]->getTurnState().energy;
     const battle::PlayCardResult result =
@@ -414,32 +484,30 @@ bool CoopBattle::play(RoomState& state,
 
     const battle::Combatant& playerAfter =
         battles_[player]->getPlayer();
-    const battle::Combatant& enemyAfter =
-        battles_[player]->getEnemy();
+    const int enemyDamage = (std::max)(
+        0, enemyHealthBefore - totalEnemyHealth(*battles_[player]));
     std::ostringstream line;
     line << heroName(state.players[player].hero)
          << "打出【" << card->name << "】";
-    const int enemyDamage =
-        (std::max)(0, enemyBefore.health - enemyAfter.health);
     const int gainedBlock =
         (std::max)(0, playerAfter.block - playerBefore.block);
     const int spentEnergy = energyBefore -
         battles_[player]->getTurnState().energy;
-    if (enemyDamage > 0) line << "，首领生命 -" << enemyDamage;
+    if (enemyDamage > 0) line << "，敌人生命合计 -" << enemyDamage;
     if (gainedBlock > 0) line << "，格挡 +" << gainedBlock;
     if (spentEnergy > 0) line << "，能量 -" << spentEnergy;
     if (spentEnergy < 0) line << "，能量 +" << -spentEnergy;
-    if (enemyAfter.health > 0 &&
-        (enemyAfter.weak != enemyBefore.weak ||
-         enemyAfter.vulnerable != enemyBefore.vulnerable ||
-         enemyAfter.poison != enemyBefore.poison)) {
-        line << "，首领状态 " << describeStatuses(enemyAfter);
-    }
     appendLog(state, line.str());
 
-    if (enemyAfter.health <= 0) {
+    if (battles_[0]->getPlayer().health <= 0 ||
+        battles_[1]->getPlayer().health <= 0) {
+        state.phase = Phase::Lost;
+        appendLog(state, "有队员倒下，合作战斗失败。");
+    } else if (livingEnemyCount(*battles_[0]) == 0) {
         state.phase = Phase::Won;
-        appendLog(state, "赤纹守卫被击败，合作战斗胜利。");
+        appendLog(state, state.rewardNodeType == 4
+            ? "首领被击败，合作战斗胜利。"
+            : "敌人被击败，合作战斗胜利。");
     }
     refresh(state);
     return true;
@@ -466,25 +534,32 @@ bool CoopBattle::endTurn(RoomState& state,
     const battle::Combatant before[2] = {
         battles_[0]->getPlayer(), battles_[1]->getPlayer()
     };
-    const battle::EnemyIntentSpec intent =
-        battles_[0]->getEnemyIntents().empty()
-            ? battle::EnemyIntentSpec()
-            : battles_[0]->getEnemyIntents()[0];
+    std::vector<std::string> intentNames;
+    for (const auto& intent : battles_[0]->getEnemyIntents()) {
+        if (!intent.name.empty()) intentNames.push_back(intent.name);
+    }
 
     const bool firstOk = battles_[0]->runEnemyTurn();
     const bool secondOk = battles_[1]->runEnemyTurn();
     if (!firstOk || !secondOk) {
-        error = "首领回合结算失败。";
+        error = "敌方回合结算失败。";
         return false;
     }
-
     copyEnemyState(0, 1);
+
+    if (!intentNames.empty()) {
+        std::ostringstream line;
+        line << "敌方行动";
+        for (std::size_t i = 0; i < intentNames.size(); ++i) {
+            line << (i == 0 ? "：" : "、") << "【" << intentNames[i] << "】";
+        }
+        appendLog(state, line.str());
+    }
     for (std::size_t i = 0; i < battles_.size(); ++i) {
         const battle::Combatant& after = battles_[i]->getPlayer();
         const int damage = resultDamageTaken(before[i], after);
         std::ostringstream line;
-        line << "赤纹守卫执行【" << intent.name << "】，"
-             << heroName(state.players[i].hero);
+        line << heroName(state.players[i].hero);
         if (damage > 0) {
             line << "受到 " << damage << " 点伤害";
         } else {
@@ -499,9 +574,11 @@ bool CoopBattle::endTurn(RoomState& state,
         battles_[1]->getPlayer().health <= 0) {
         state.phase = Phase::Lost;
         appendLog(state, "有队员倒下，合作战斗失败。");
-    } else if (battles_[0]->getEnemy().health <= 0) {
+    } else if (livingEnemyCount(*battles_[0]) == 0) {
         state.phase = Phase::Won;
-        appendLog(state, "赤纹守卫被击败，合作战斗胜利。");
+        appendLog(state, state.rewardNodeType == 4
+            ? "首领被击败，合作战斗胜利。"
+            : "敌人被击败，合作战斗胜利。");
     } else {
         state.active = 0;
         appendLog(state, "第 " +
@@ -527,6 +604,8 @@ void CoopBattle::copyEnemyState(std::size_t source,
     to.enemyPatternPositions_ = from.enemyPatternPositions_;
     to.enemyPhaseTwo_ = from.enemyPhaseTwo_;
     to.currentEnemyIntents_ = from.currentEnemyIntents_;
+    to.enemyDamageTakenThisPlayerTurn_ = from.enemyDamageTakenThisPlayerTurn_;
+    to.rejectWithHandBonus_ = from.rejectWithHandBonus_;
     to.enemies_ = from.enemies_;
     to.updateResult();
 }
@@ -592,33 +671,74 @@ void CoopBattle::refresh(RoomState& state) const
             status << "；平静";
         } else if (game.getStance() == battle::StanceKind::Wrath) {
             status << "；愤怒";
+        } else if (game.getStance() == battle::StanceKind::Divinity) {
+            status << "；神格";
         }
         view.status = status.str();
 
+        const battle::Combatant& player = game.getPlayer();
+        view.stance = game.getStance() == battle::StanceKind::Calm ? 1 :
+                      game.getStance() == battle::StanceKind::Wrath ? 2 :
+                      game.getStance() == battle::StanceKind::Divinity ? 3 : 0;
+        view.strength = player.strength;
+        view.dexterity = player.dexterity;
+        view.vulnerable = player.vulnerable;
+        view.weak = player.weak;
+        view.poison = player.poison;
+        view.burn = static_cast<int>((std::min)(player.burn, 1000000LL));
+        view.dust = static_cast<int>((std::min)(player.dust, 1000000LL));
+        view.platedArmor = player.platedArmor;
+        view.intangible = player.intangible;
+
         view.hand.clear();
-        for (const std::string& id : game.getCardPile().getHand()) {
-            const battle::Card* card = content::findCard(id);
+        const auto& hand = game.getCardPile().getHand();
+        for (std::size_t h = 0; h < hand.size(); ++h) {
+            const battle::Card* card = content::findCard(hand[h]);
             if (!card) continue;
             HandCard handCard;
             handCard.id = card->id;
             handCard.name = card->name;
-            handCard.cost = card->cost;
+            handCard.cost = (std::max)(0, game.getHandCardCost(h));
             handCard.effect = effectText(*card);
+            handCard.upgraded = game.isHandCardUpgraded(h);
+            handCard.playable = game.canPlayCardFromHand(h, -1);
             view.hand.push_back(handCard);
         }
     }
 
-    const battle::Battle& boss = *battles_[0];
-    state.round = boss.getTurnState().round;
-    state.enemy = boss.getEnemyDefinition().name;
-    state.enemyHp = boss.getEnemy().health;
-    state.enemyMaxHp = boss.getEnemyDefinition().maxHealth;
-    state.enemyBlock = boss.getEnemy().block;
-    state.enemyStatus = describeStatuses(boss.getEnemy());
-    if (!boss.getEnemyIntents().empty()) {
-        state.intent = describeIntent(boss.getEnemyIntents()[0]);
+    const battle::Battle& source = *battles_[0];
+    state.round = source.getTurnState().round;
+    state.enemies.clear();
+    const auto& enemyStates = source.getEnemies();
+    const auto& enemyDefs = source.getEnemyDefinitions();
+    for (std::size_t e = 0; e < enemyStates.size() && e < enemyDefs.size(); ++e) {
+        EnemyView view;
+        fillEnemyView(view, enemyDefs[e], enemyStates[e],
+                      describeIntent(source, e));
+        state.enemies.push_back(std::move(view));
+    }
+
+    // 旧单敌人接口保留为第一只存活敌人（全部倒下时取第一只）。
+    const EnemyView* primary = nullptr;
+    for (const auto& enemy : state.enemies) {
+        if (enemy.alive) {
+            primary = &enemy;
+            break;
+        }
+    }
+    if (primary == nullptr && !state.enemies.empty()) primary = &state.enemies[0];
+    if (primary != nullptr) {
+        state.enemy = primary->name;
+        state.enemyHp = primary->hp;
+        state.enemyMaxHp = primary->maxHp;
+        state.enemyBlock = primary->block;
+        state.enemyStatus = primary->status;
+        state.intent = primary->intent.empty() ? "等待行动" : primary->intent;
     } else {
-        state.intent = "等待行动";
+        state.enemy.clear();
+        state.intent.clear();
+        state.enemyStatus.clear();
+        state.enemyHp = state.enemyMaxHp = state.enemyBlock = 0;
     }
 }
 

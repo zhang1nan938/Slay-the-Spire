@@ -3,6 +3,7 @@
 #include "network/CommandCodec.h"
 #include "network/NetworkTransport.h"
 
+#include <algorithm>
 #include <thread>
 #include <chrono>
 
@@ -38,11 +39,27 @@ struct Pair {
         });
         CHECK(serialized(host.state()) == serialized(guest.state()));
     }
-    void begin() {
+    int firstBattleNode() const {
+        const auto& state = host.state();
+        for (int id : state.mapOptions) {
+            for (const auto& node : state.map) {
+                if (node.id == id && (node.type == 0 || node.type == 1)) return id;
+            }
+        }
+        return state.mapOptions.empty() ? -1 : state.mapOptions.front();
+    }
+    void beginMap() {
         CHECK(host.ready(true));
         CHECK(guest.ready(true));
         settle();
         CHECK(host.start());
+        settle();
+        CHECK(host.state().phase == Phase::Map);
+    }
+    void begin() {
+        beginMap();
+        const int node = firstBattleNode();
+        CHECK(node >= 0 && host.chooseMapNode(node));
         settle();
         CHECK(host.state().phase == Phase::Fighting);
     }
@@ -93,6 +110,7 @@ TEST_CASE(readyAndAuthority) {
     CHECK(!p.guest.message().empty() && p.guest.state().phase == Phase::Lobby);
     CHECK(p.host.start());
     p.settle();
+    CHECK(p.host.state().phase == Phase::Map);
     const auto old = serialized(p.host.state());
     CHECK(!p.host.play(0, 1));
     CHECK(!p.host.play(88));
@@ -122,8 +140,22 @@ TEST_CASE(staleIndexAndRepeatedRequestDoNotConsumeCards) {
     CHECK(read().room.revision == 0);
     CHECK(client.send(CommandCodec::encode(Command{Action::Ready,0,1,0,1})));
     CHECK(read().room.players[1].ready);
-    CHECK(host.ready(true) && host.start() && host.endTurn());
-    read(); read(); read();
+    CHECK(host.ready(true));
+    read();
+    CHECK(host.start());
+    read();
+    CHECK(host.state().phase == Phase::Map);
+    int battleNode = -1;
+    for (int id : host.state().mapOptions) {
+        for (const auto& node : host.state().map) {
+            if (node.id == id && node.type == 0) battleNode = id;
+        }
+        if (battleNode >= 0) break;
+    }
+    CHECK(battleNode >= 0 && host.chooseMapNode(battleNode));
+    read();
+    CHECK(host.endTurn());
+    read();
     const auto old = serialized(host.state());
     Command c{Action::Play, host.state().revision - 1, 0, 0, 2};
     CHECK(client.send(CommandCodec::encode(c)));
@@ -165,17 +197,21 @@ TEST_CASE(completeCooperativeVictory) {
                         card.id == "wrath" ? 0 : 2;
             if (score > best) { best = score; pick = j; }
         }
+        int target = 0;
+        for (int k = 0; k < static_cast<int>(state.enemies.size()); ++k) {
+            if (state.enemies[k].alive) { target = k; break; }
+        }
         const int rev = state.revision;
         if (costly >= 0 && !exhausted) {
             const auto prior = serialized(state);
-            CHECK(actor.play(costly) == (who == 1));
+            CHECK(actor.play(costly, target) == (who == 1));
             p.settle();
             CHECK(!actor.message().empty());
             CHECK(prior == serialized(state));
             exhausted = true;
         }
         if (pick >= 0) {
-            CHECK(actor.play(pick));
+            CHECK(actor.play(pick, target));
             ++plays[who];
         } else {
             CHECK(actor.endTurn());
@@ -189,7 +225,7 @@ TEST_CASE(completeCooperativeVictory) {
     p.settle();
     CHECK(p.guest.chooseCardReward(0));
     p.settle();
-    CHECK(p.host.state().phase == Phase::Map || p.host.state().phase == Phase::CardReward);
+    CHECK(p.host.state().phase == Phase::Map);
     CHECK(!p.host.endTurn());
     std::cout << "Victory in round " << p.host.state().round << ", plays "
               << plays[0] << "/" << plays[1] << ", revision " << p.host.state().revision << "\n";
@@ -207,6 +243,33 @@ TEST_CASE(bothPeersSeeDefeat) {
     p.host.leave();
     pump(p.host, p.guest, [&]{return p.guest.link() == Link::Disconnected;});
     CHECK(p.guest.state().phase == Phase::Lost);
+}
+
+TEST_CASE(mapStartsWithFullHealthAndRestWorks) {
+    Pair p;
+    p.beginMap();
+    CHECK(p.host.state().players[0].hp == 70 &&
+          p.host.state().players[0].maxHp == 70);
+    CHECK(p.host.state().players[1].hp == 80 &&
+          p.host.state().players[1].maxHp == 80);
+    CHECK(!p.host.state().map.empty());
+    int restId = -1;
+    for (int id : p.host.state().mapOptions) {
+        for (const auto& node : p.host.state().map) {
+            if (node.id == id && node.type == 2) restId = id;
+        }
+    }
+    CHECK(restId >= 0);
+    CHECK(p.host.chooseMapNode(restId));
+    p.settle();
+    CHECK(p.host.state().phase == Phase::Rest &&
+          p.guest.state().phase == Phase::Rest);
+    CHECK(p.host.continueRoom());
+    p.settle();
+    CHECK(p.host.state().phase == Phase::Map);
+    CHECK(std::find(p.host.state().mapVisited.begin(),
+                    p.host.state().mapVisited.end(), restId) !=
+          p.host.state().mapVisited.end());
 }
 
 int main() { return test::runAll(); }
