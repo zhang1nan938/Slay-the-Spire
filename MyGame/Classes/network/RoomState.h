@@ -68,6 +68,7 @@ struct RoomState {
     int revision = 0;
     std::array<PlayerView, 2> players;
     int round = 0, active = 0;
+    int turnEndedMask = 0; // bit0 = 房主已结束回合，bit1 = 队友已结束回合
     // 旧接口保留：始终同步第一只存活敌人（没有存活敌人时同步第一只）。
     std::string enemy, intent, enemyStatus;
     int enemyHp = 0, enemyMaxHp = 0, enemyBlock = 0;

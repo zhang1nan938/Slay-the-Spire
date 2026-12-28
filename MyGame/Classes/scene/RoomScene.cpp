@@ -13,6 +13,8 @@
 #include "scene/MapViewData.h"
 #include "scene/SceneRouter.h"
 #include "ui/Art.h"
+#include "ui/BattleHud.h"
+#include "ui/BattleLogView.h"
 #include "ui/CardText.h"
 #include "ui/CardView.h"
 #include "ui/EntityView.h"
@@ -219,18 +221,23 @@ void RoomScene::buildHeader() {
     Theme::drawRoundedBorder(bar, Rect(20.0f, 640.0f, _visible.width - 40.0f, 62.0f),
                              14.0f, Theme::withAlpha(Theme::GOLD, 0.40f), 1.0f);
     addChild(bar, 1);
+    _headerNodes.push_back(bar);
 
     Label* title = addLabel(this, "双人远征  ·  局域网合作", 23.0f,
                             Theme::GOLD_LIGHT, P(54.0f, 671.0f), Vec2(0.0f, 0.5f));
     title->enableOutline(Color4B(8, 9, 12, 200), 1);
+    _headerNodes.push_back(title);
     _linkLabel = addLabel(this, "", 17.0f, Theme::TEXT_DIM, P(640.0f, 671.0f));
+    _headerNodes.push_back(_linkLabel);
     _messageLabel = addLabel(this, "", 14.0f, Theme::TEXT_MAIN, P(640.0f, 27.0f));
+    _headerNodes.push_back(_messageLabel);
 
     UiButton* back = UiButton::create("返回菜单", Size(125.0f, 38.0f),
                                       UiButton::Style::Ghost,
                                       [this]() { onBackToMenu(); });
     back->setPosition(P(1174.0f, 671.0f));
     addChild(back, 5);
+    _headerNodes.push_back(back);
 }
 
 void RoomScene::buildLobby() {
@@ -385,50 +392,27 @@ void RoomScene::buildBattle() {
                         Color4F(0.0f, 0.0f, 0.0f, 0.32f));
     _battle->addChild(veil, -70);
 
-    for (int player = 0; player < 2; ++player) {
-        const float x = player == 0 ? 244.0f : 673.0f;
-        addPanel(_battle, P(x, 555.0f), Size(411.0f, 138.0f));
-        _playerLabels[player] = addLabel(_battle, "", 13.0f, Theme::TEXT_MAIN,
-                                         P(player == 0 ? 146.0f : 574.0f, 610.0f), Vec2(0.0f, 1.0f));
-        _playerLabels[player]->setDimensions(292.0f, 116.0f);
-        _playerLabels[player]->setHorizontalAlignment(TextHAlignment::LEFT);
-        _playerLabels[player]->setVerticalAlignment(TextVAlignment::TOP);
-    }
-
     _enemyLayer = Node::create();
     _battle->addChild(_enemyLayer, 8);
 
-    addPanel(_battle, P(1073.0f, 378.0f), Size(354.0f, 492.0f));
-    addLabel(_battle, "战斗记录", 17.0f, Theme::GOLD_LIGHT, P(1073.0f, 589.0f));
-    _logLabel = addLabel(_battle, "", 12.0f, Theme::TEXT_MAIN,
-                         P(915.0f, 552.0f), Vec2(0.0f, 1.0f));
-    _logLabel->setDimensions(316.0f, 390.0f);
-    _logLabel->setHorizontalAlignment(TextHAlignment::LEFT);
-    _logLabel->setVerticalAlignment(TextVAlignment::TOP);
+    _hud = BattleHud::create([this]() { onEndTurn(); },
+                             [this]() { if (_logView) _logView->toggle(); });
+    _battle->addChild(_hud, 30);
+    _logView = BattleLogView::create();
+    _battle->addChild(_logView, 40);
 
-    _turnLabel = addLabel(_battle, "", 14.0f, Theme::TEXT_DIM, P(640.0f, 622.0f));
-    _enemyStatusLabel = addLabel(_battle, "", 13.0f, Theme::TEXT_MAIN, P(640.0f, 600.0f));
-    _handHint = addLabel(_battle, "", 14.0f, Theme::TEXT_MAIN, P(640.0f, 272.0f));
+    UiButton* menu = UiButton::create("菜单", Size(92.0f, 34.0f),
+                                      UiButton::Style::Ghost,
+                                      [this]() { onBackToMenu(); });
+    menu->setPosition(P(72.0f, 690.0f));
+    _battle->addChild(menu, 31);
 
-    _endTurnButton = UiButton::create("结束回合", Size(180.0f, 42.0f),
-                                      UiButton::Style::Primary,
-                                      [this]() { onEndTurn(); });
-    _endTurnButton->setPosition(P(1095.0f, 78.0f));
-    _endTurnButton->setName("RoomScene.EndTurn");
-    _battle->addChild(_endTurnButton, 30);
-
-    UiButton* leave = UiButton::create("离开房间", Size(160.0f, 36.0f),
-                                       UiButton::Style::Danger,
-                                       [this]() { onLeaveRoom(); });
-    leave->setPosition(P(1095.0f, 122.0f));
-    _battle->addChild(leave, 30);
-
-    _result = addLabel(_battle, "", 38, Theme::GOLD_LIGHT, P(640, 470));
+    _result = addLabel(_battle, "", 42, Theme::GOLD_LIGHT, P(640, 430));
     _result->enableOutline(Color4B::BLACK, 2);
     _result->setLocalZOrder(60);
-    _summary = addLabel(_battle, "", 18, Theme::TEXT_MAIN, P(640, 405));
+    _summary = addLabel(_battle, "", 18, Theme::TEXT_MAIN, P(640, 355));
     _summary->setLocalZOrder(60);
-    _summary->setDimensions(800.0f, 60.0f);
+    _summary->setDimensions(820.0f, 70.0f);
     _summary->setHorizontalAlignment(TextHAlignment::CENTER);
 
     auto enemyTouch = EventListenerTouchOneByOne::create();
@@ -475,7 +459,11 @@ void RoomScene::update(float) {
     const bool pending = _sync.pending();
     if (link != _lastLink || state.revision != _lastRevision ||
         message != _lastMessage || pending != _lastPending) {
+        const bool newMessage = message != _lastMessage;
         if (state.revision != _lastRevision) _selectedHand = -1;
+        if (newMessage && !message.empty() && link == net::Link::Online) {
+            showMessage(message);
+        }
         _lastLink = link;
         _lastRevision = state.revision;
         _lastMessage = message;
@@ -498,6 +486,24 @@ void RoomScene::refresh() {
     _rewardView->setVisible(phase == net::Phase::CardReward ||
                             phase == net::Phase::RelicReward ||
                             phase == net::Phase::Rest);
+    const bool battlePhase = phase == net::Phase::Fighting ||
+                             phase == net::Phase::Won ||
+                             phase == net::Phase::Lost;
+    for (cocos2d::Node* node : _headerNodes) {
+        if (node != nullptr) node->setVisible(!battlePhase);
+    }
+    if (phase == net::Phase::Lobby) {
+        if (_logView != nullptr) _logView->setOpen(false);
+        for (int i = 0; i < 2; ++i) {
+            if (_playerViews[i] != nullptr) {
+                _playerViews[i]->removeFromParentAndCleanup(true);
+                _playerViews[i] = nullptr;
+            }
+            _playerViewHero[i] = -1;
+        }
+        if (_enemyLayer != nullptr) _enemyLayer->removeAllChildren();
+        _enemyViews.clear();
+    }
     // 离开战斗/奖励界面时清掉旧的 CardView/UiButton，避免隐藏节点仍拦截地图点击。
     if (phase != net::Phase::Fighting) {
         for (CardView* view : _handViews) {
@@ -738,52 +744,62 @@ void RoomScene::refreshBattle() {
     const auto& state = _sync.state();
     const int seat = _sync.seat();
     const bool ongoing = state.phase == net::Phase::Fighting;
+    const int localSeat = (seat >= 0 && seat < 2) ? seat : 0;
+    const int primarySeat = localSeat;
+    const int secondarySeat = 1 - localSeat;
 
     for (int player = 0; player < 2; ++player) {
         const net::PlayerView& view = state.players[player];
-        if (_playerPortraits[player] != nullptr) {
-            _playerPortraits[player]->removeFromParentAndCleanup(true);
-            _playerPortraits[player] = nullptr;
+        const bool primary = player == primarySeat;
+        const float height = primary ? 240.0f : 190.0f;
+        if (_playerViews[player] == nullptr || _playerViewHero[player] != view.hero) {
+            if (_playerViews[player] != nullptr) {
+                _playerViews[player]->removeFromParentAndCleanup(true);
+                _playerViews[player] = nullptr;
+            }
+            _playerViews[player] = EntityView::create(
+                heroPortraitPath(view.hero), net::heroName(view.hero), height, true);
+            if (_playerViews[player] != nullptr) {
+                _playerViews[player]->setPosition(P(primary ? 235.0f : 460.0f,
+                                                    primary ? 465.0f : 445.0f));
+                _battle->addChild(_playerViews[player], 8);
+                _playerViewHero[player] = view.hero;
+            }
         }
-        if (Sprite* portrait = Art::sprite(heroPortraitPath(view.hero))) {
-            const Size size = portrait->getContentSize();
-            const float scale = 112.0f / (std::max)(1.0f, size.height);
-            portrait->setScale(scale);
-            portrait->setAnchorPoint(Vec2(0.5f, 0.5f));
-            portrait->setPosition(P(player == 0 ? 94.0f : 523.0f, 555.0f));
-            _battle->addChild(portrait, 4);
-            _playerPortraits[player] = portrait;
-        }
-        std::ostringstream line;
-        line << (player == 0 ? "房主" : "队友") << " · " << net::heroName(view.hero)
-             << "  " << view.hp << " / " << view.maxHp << " HP  护盾 " << view.block
-             << "  能量 " << view.energy << "  抽牌 " << view.draw
-             << "  弃牌 " << view.discard
-             << (ongoing && state.active == player ? "  ▶ 行动中" : "")
-             << "\n遗物：" << relicNames(view.relics)
-             << "\n状态：" << view.status;
-        _playerLabels[player]->setString(line.str());
-        _playerLabels[player]->setColor(state.active == player
-            ? Color3B(247, 221, 151) : Color3B(225, 226, 229));
+        if (_playerViews[player] == nullptr) continue;
+        _playerViews[player]->setVisible(ongoing);
+        const bool ended = (state.turnEndedMask & (1 << player)) != 0;
+        EntityViewData data;
+        data.name = std::string(player == seat ? "你 · " :
+                                (player == 0 ? "房主 · " : "队友 · ")) +
+                    net::heroName(view.hero) + (ended ? "（已结束）" : "");
+        data.health = view.hp;
+        data.maxHealth = view.maxHp;
+        data.block = view.block;
+        data.alive = view.hp > 0;
+        data.stance = stanceFromInt(view.stance);
+        data.statuses = playerStatusViews(view);
+        _playerViews[player]->setData(data);
     }
 
     if (_enemyLayer != nullptr) {
         _enemyLayer->removeAllChildren();
         _enemyViews.clear();
+        _enemyLayer->setVisible(ongoing);
     }
     const int enemyCount = static_cast<int>(state.enemies.size());
     for (int i = 0; i < enemyCount; ++i) {
         const net::EnemyView& enemy = state.enemies[static_cast<std::size_t>(i)];
         const bool boss = enemy.id == "boss_bear" || enemy.id == "boss_gojo";
-        const float height = boss ? 190.0f : 150.0f;
-        float x = 700.0f;
-        if (enemyCount == 1) x = 690.0f;
-        else if (enemyCount == 2) x = i == 0 ? 590.0f : 790.0f;
-        else x = 500.0f + i * 180.0f;
+        const float height = boss ? 220.0f : 170.0f;
+        float x = 870.0f;
+        if (enemyCount == 1) x = 870.0f;
+        else if (enemyCount == 2) x = i == 0 ? 760.0f : 980.0f;
+        else x = 660.0f + i * 200.0f;
         EntityView* view = EntityView::create(enemyPortrait(enemy.id), enemy.name,
                                               height, false);
         if (view == nullptr) continue;
-        view->setPosition(P(x, boss ? 365.0f : 380.0f));
+        view->setPosition(P(x, boss ? 410.0f : 430.0f));
         EntityViewData data;
         data.name = enemy.name;
         data.health = enemy.hp;
@@ -799,46 +815,32 @@ void RoomScene::refreshBattle() {
         _enemyViews.push_back(view);
     }
 
-    std::string activeName;
-    if (state.phase == net::Phase::Fighting) {
-        activeName = state.active == seat ? "轮到你行动" :
-                     (state.active == 0 ? "房主行动" : "队友行动");
+    const bool localEnded = seat >= 0 && seat < 2 &&
+                            (state.turnEndedMask & (1 << seat)) != 0;
+    const bool localTurn = ongoing && seat >= 0 && seat < 2 && !localEnded &&
+                           _sync.link() == net::Link::Online && !_sync.pending();
+    if (_hud != nullptr) {
+        _hud->setVisible(ongoing);
+        const net::PlayerView& local = state.players[localSeat];
+        _hud->setEnergy(local.energy, 3);
+        _hud->setPiles(local.draw, local.discard);
+        _hud->setRound(state.round);
+        _hud->setStance(stanceFromInt(local.stance));
+        _hud->setRelics(local.relics);
+        _hud->setPlayerTurn(localTurn);
+        _hud->setPendingDeath(false);
     }
-    std::ostringstream turn;
-    turn << "第 " << state.round << " 回合  ·  你是"
-         << (seat == 0 ? "房主" : "队友")
-         << (activeName.empty() ? "  ·  " + phaseText(state.phase)
-                                : "  ·  " + activeName);
-    if (seat >= 0 && seat < 2) {
-        const net::PlayerView& local = state.players[seat];
-        turn << "  ·  你的能量 " << local.energy
-             << "  ·  抽牌 " << local.draw << "  ·  弃牌 " << local.discard;
+    if (_logView != nullptr) {
+        _logView->setVisible(ongoing);
+        _logView->setLines(state.log);
     }
-    _turnLabel->setString(turn.str());
-    _enemyStatusLabel->setString("");
 
-    std::ostringstream log;
-    for (std::size_t i = 0; i < state.log.size(); ++i) {
-        if (i != 0) log << "\n";
-        log << state.log[i];
-    }
-    _logLabel->setString(log.str());
-
-    const bool localTurn = ongoing && seat >= 0 && seat < 2 &&
-                           state.active == seat && _sync.link() == net::Link::Online &&
-                           !_sync.pending();
-    _endTurnButton->setVisible(ongoing);
-    _endTurnButton->setEnabled(localTurn);
-    _handHint->setVisible(ongoing);
-    _handHint->setString(localTurn
-        ? "你的手牌 · 点击卡牌，需要目标时再点击敌人"
-        : (ongoing ? "等待另一名玩家行动" : ""));
     _result->setVisible(!ongoing);
     _summary->setVisible(!ongoing);
     _result->setString(state.phase == net::Phase::Won ? "远征胜利" : "远征失败");
     _summary->setString(state.phase == net::Phase::Won
-        ? "你们击败了最终首领，完成了本次远征。离开房间即可重新组队。"
-        : "一名队员倒下了。离开房间，重新选择角色后再挑战吧。");
+        ? "你们击败了最终首领，完成了本次远征。点击左上角菜单返回主菜单。"
+        : "一名队员倒下了。点击左上角菜单返回主菜单后重新组队。");
 
     if (ongoing) refreshCards();
     else {
@@ -861,8 +863,10 @@ void RoomScene::refreshCards() {
     const auto& hand = state.players[seat].hand;
     if (hand.empty()) return;
 
-    const bool localTurn = state.active == seat && _sync.link() == net::Link::Online &&
-                           !_sync.pending();
+    const bool localTurn = state.phase == net::Phase::Fighting &&
+                           seat >= 0 && seat < 2 &&
+                           !(state.turnEndedMask & (1 << seat)) &&
+                           _sync.link() == net::Link::Online && !_sync.pending();
     const int count = static_cast<int>(hand.size());
     const float spacing = (std::min)(108.0f, 980.0f / (std::max)(1, count));
     const float total = spacing * (count - 1);
@@ -1094,7 +1098,7 @@ void RoomScene::onCardClicked(int handIndex) {
     const net::RoomState& state = _sync.state();
     const int seat = _sync.seat();
     if (seat < 0 || seat > 1 || state.phase != net::Phase::Fighting ||
-        state.active != seat) return;
+        (state.turnEndedMask & (1 << seat)) != 0) return;
     const auto& hand = state.players[seat].hand;
     if (handIndex < 0 || static_cast<std::size_t>(handIndex) >= hand.size()) return;
     const net::HandCard& handCard = hand[static_cast<std::size_t>(handIndex)];

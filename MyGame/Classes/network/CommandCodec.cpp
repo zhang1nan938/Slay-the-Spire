@@ -295,6 +295,7 @@ std::string encode(const Snapshot& s) {
     field(w, "phase", static_cast<int>(r.phase));
     field(w, "round", r.round);
     field(w, "active", r.active);
+    field(w, "turnEndedMask", r.turnEndedMask);
     field(w, "enemy", r.enemy);
     field(w, "intent", r.intent);
     field(w, "enemyStatus", r.enemyStatus);
@@ -341,10 +342,11 @@ bool decode(const std::string& body, Snapshot& out) {
     auto& r = s.room;
     std::string type;
     int phase;
-    if (!parse(body, d, 24) || !readText(d, "type", type, 12) || type != "state" ||
+    if (!parse(body, d, 25) || !readText(d, "type", type, 12) || type != "state" ||
         !readInt(d, "ack", s.ack, kMaxId) || !readText(d, "error", s.error) ||
         !readInt(d, "rev", r.revision, kMaxId) || !readInt(d, "phase", phase, 7) ||
         !readInt(d, "round", r.round) || !readInt(d, "active", r.active, 1) ||
+        !readInt(d, "turnEndedMask", r.turnEndedMask, 3) ||
         !readText(d, "enemy", r.enemy, 96) || !readText(d, "intent", r.intent) ||
         !readText(d, "enemyStatus", r.enemyStatus) ||
         !readInt(d, "enemyHp", r.enemyHp) || !readInt(d, "enemyMaxHp", r.enemyMaxHp) ||
