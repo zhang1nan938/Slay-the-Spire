@@ -386,6 +386,7 @@ bool CoopBattle::start(RoomState& state, unsigned int seed)
     started_ = true;
     state.phase = Phase::Fighting;
     state.active = 0;
+    state.turnEndedMask = 0;
     state.round = 1;
     state.log.clear();
     refresh(state);
@@ -413,8 +414,8 @@ bool CoopBattle::isRunning(const RoomState& state,
         error = "玩家编号无效。";
         return false;
     }
-    if (state.active != player) {
-        error = "现在轮到另一名玩家行动。";
+    if (state.turnEndedMask & (1 << player)) {
+        error = "你已经结束回合，等待队友结束。";
         return false;
     }
     if (battles_[player]->getPlayer().health <= 0) {
@@ -524,9 +525,17 @@ bool CoopBattle::endTurn(RoomState& state,
         return false;
     }
 
+    state.turnEndedMask |= (1 << player);
     appendLog(state, heroName(state.players[player].hero) + "结束回合。");
-    if (player == 0) {
-        state.active = 1;
+    if (battles_[player]->getPlayer().health <= 0) {
+        state.phase = Phase::Lost;
+        appendLog(state, "有队员倒下，合作战斗失败。");
+        refresh(state);
+        return true;
+    }
+    // 两人可以同时出牌，但敌方回合必须等两人都结束回合后才结算。
+    if (state.turnEndedMask != 3) {
+        state.active = (state.turnEndedMask & 1) ? 1 : 0;
         refresh(state);
         return true;
     }
@@ -570,6 +579,7 @@ bool CoopBattle::endTurn(RoomState& state,
         appendLog(state, line.str());
     }
 
+    state.turnEndedMask = 0;
     if (battles_[0]->getPlayer().health <= 0 ||
         battles_[1]->getPlayer().health <= 0) {
         state.phase = Phase::Lost;

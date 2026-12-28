@@ -2,6 +2,7 @@
 
 #include <deque>
 #include <string>
+#include <vector>
 
 #include "cocos2d.h"
 
@@ -11,6 +12,7 @@ public:
     static BattleLogView* create();
 
     void append(const std::string& text);
+    void setLines(const std::vector<std::string>& lines);
     void toggle();
     void setOpen(bool open);
 

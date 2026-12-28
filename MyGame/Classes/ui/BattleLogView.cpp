@@ -62,6 +62,14 @@ void BattleLogView::append(const std::string& text) {
     relayout();
 }
 
+void BattleLogView::setLines(const std::vector<std::string>& lines) {
+    for (Label* line : _lines) {
+        if (line != nullptr) line->removeFromParent();
+    }
+    _lines.clear();
+    for (const std::string& line : lines) append(line);
+}
+
 void BattleLogView::relayout() {
     float y = kPanelHeight * 0.5f - 50.0f;
     for (auto it = _lines.begin(); it != _lines.end(); ++it) {

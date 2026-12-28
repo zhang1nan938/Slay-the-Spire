@@ -80,27 +80,26 @@ int main()
 
     std::string error;
     const int enemyHealth = state.enemyHp;
-    check(!battle.play(state, 1, secondStrike, 0, error),
-          "guest cannot act before the host");
     check(!battle.play(state, 0, firstStrike, 1, error),
           "invalid enemy target is rejected");
     check(!battle.play(state, 0, 999, 0, error), "invalid hand index is rejected");
     check(state.enemyHp == enemyHealth, "rejected actions do not change enemy health");
 
+    // 两名玩家可以在同一回合内同时出牌，不需要等待对方结束回合。
     check(battle.play(state, 0, firstStrike, 0, error), "host can attack the boss");
     check(state.enemyHp == enemyHealth - 6, "host damage updates the shared boss");
-    check(battle.endTurn(state, 0, error), "host ends its turn");
-    check(state.active == 1, "guest acts after host ends");
-
-    const int nextGuestStrike = findCard(state.players[1], "strike");
-    check(nextGuestStrike >= 0, "guest still has a strike");
-    check(battle.play(state, 1, nextGuestStrike, 0, error),
-          "guest can attack the boss");
+    check(battle.play(state, 1, secondStrike, 0, error),
+          "guest can play before host ends its turn");
     check(state.enemyHp == enemyHealth - 12,
           "guest damage reaches the same shared boss");
-    check(battle.endTurn(state, 1, error), "guest ends the round");
-    check(state.active == 0 && state.round == 2,
-          "boss resolves once and the next round returns to host");
+    check(battle.endTurn(state, 0, error), "host ends its own turn");
+    check(state.turnEndedMask == 1, "only the host turn is marked ended");
+    check(!battle.play(state, 0, 0, 0, error),
+          "an ended player cannot play more cards");
+    check(state.round == 1, "enemy does not act until both players end turn");
+    check(battle.endTurn(state, 1, error), "guest ends its turn after host");
+    check(state.turnEndedMask == 0 && state.round == 2,
+          "boss resolves after both players end and the next round starts");
     check(state.players[0].hp == 58, "boss attack is applied to host");
     check(state.players[1].hp == 68, "same boss action is applied to guest");
     check(state.log.size() <= 12, "battle log stays within its cap");
@@ -109,10 +108,11 @@ int main()
 
     int roundsWithoutAttacking = 0;
     while (state.phase == net::Phase::Fighting && roundsWithoutAttacking < 20) {
-        const int current = state.active;
-        check(battle.endTurn(state, current, error),
-              "an active player can pass its turn");
-        if (current == 1) ++roundsWithoutAttacking;
+        check(battle.endTurn(state, 0, error), "host can pass its turn");
+        if (state.phase == net::Phase::Fighting) {
+            check(battle.endTurn(state, 1, error), "guest can pass its turn");
+        }
+        ++roundsWithoutAttacking;
     }
     check(state.phase == net::Phase::Lost,
           "the encounter ends when a teammate falls");

@@ -6,6 +6,8 @@
 #include "network/BattleSync.h"
 #include "scene/BaseScene.h"
 
+class BattleHud;
+class BattleLogView;
 class CardView;
 class EntityView;
 class MapNodeView;
@@ -105,10 +107,14 @@ private:
     UiButton* _endTurnButton = nullptr;
     std::vector<UiButton*> _campaignButtons;
     std::vector<UiButton*> _mapButtons;
+    std::vector<cocos2d::Node*> _headerNodes;
+    BattleHud* _hud = nullptr;
+    BattleLogView* _logView = nullptr;
     std::vector<MapNodeView*> _mapNodeViews;
     std::vector<CardView*> _handViews;
     std::vector<CardView*> _rewardCardViews;
     std::vector<EntityView*> _enemyViews;
     EntityView* _playerViews[2] = {nullptr, nullptr};
+    int _playerViewHero[2] = {-1, -1};
     cocos2d::Sprite* _playerPortraits[2] = {nullptr, nullptr};
 };
